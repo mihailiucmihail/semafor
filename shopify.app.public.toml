@@ -41,3 +41,10 @@ prefix = "apps"
 
 [pos]
 embedded = false
+
+# Network access declaration (required by Shopify from Dec 2026). The web pixel
+# (extensions/semafor-pixel) POSTs to this app's server at /api/attempt.
+# Already released in the Dev Dashboard as version semafor-cod-fraud-recovery-31.
+[network_access]
+allowed_navigation_hosts = []
+allowed_sources = ["https://semafor-copy-production.up.railway.app"]
