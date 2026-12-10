@@ -8,7 +8,7 @@ import db from "../db.server";
 import { unauthenticated } from "../shopify.server";
 import { readUnsubToken, unsubscribe, isOptedOut } from "../semafor/recovery.server";
 
-export const meta: MetaFunction = () => [{ title: "Unsubscribe" }, { name: "robots", content: "noindex" }];
+export const meta: MetaFunction = () => [{ title: "Unsubscribe" }];
 
 const T: Record<string, { q: string; btn: string; done: string; doneSub: string; bad: string }> = {
   ro: { q: "Nu mai vrei să primești e-mailuri de la {shop}?", btn: "Da, dezabonează-mă", done: "Te-ai dezabonat.", doneSub: "Nu vei mai primi e-mailuri promoționale de la {shop}.", bad: "Link invalid sau expirat." },
