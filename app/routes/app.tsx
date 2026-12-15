@@ -80,7 +80,6 @@ export default function App() {
           <Link to="/app/popup">{t(lang, basic ? "nav.popup" : "nav.popupBasic")}</Link>
           <Link to="/app/import">{t(lang, "nav.import")}</Link>
           <Link to="/app/settings">{t(lang, "nav.settings")}</Link>
-          <Link to="/app/plan">{t(lang, "nav.plan")}</Link>
           {owner && <Link to="/app/funnel">Воронка</Link>}
           {owner && <Link to="/app/facturi">Фактуры</Link>}
           {owner && <Link to="/app/reklama">Реклама</Link>}

@@ -1,6 +1,9 @@
 import db from "../db.server";
 import { can, normPlan, planFromSubscriptionName, FREE_MONTHLY_CHECKS, type Feature, type Plan } from "../../core/plans";
 
+/** Semafor is free for everyone (2026-12-15, owner's decision): every store gets every Pro feature, no trial, no plans. */
+export const SEMAFOR_FREE_FOR_ALL = true;
+
 type Admin = { graphql: (q: string, o?: any) => Promise<Response> };
 
 /** Shops that always have Pro (the owner's own stores). Comma-separated myshopify domains. */
@@ -23,6 +26,8 @@ type PlanShop = { plan?: string | null; domain?: string | null; trialEndsAt?: Da
 
 /** The free Pro trial of a store on Free: active, whole days left (rounded up), end date. */
 export function trialOf(shop: PlanShop | null | undefined) {
+  // Semafor is free for everyone: no trial to start or to end
+  if (SEMAFOR_FREE_FOR_ALL) return { active: false, daysLeft: 0, endsAt: null as Date | null, ended: false };
   const end = shop?.trialEndsAt ? new Date(shop.trialEndsAt) : null;
   const paid = normPlan(shop?.plan) !== "free" || isOwnerShop(shop?.domain) || isDemoShop(shop?.domain);
   const active = !!end && !paid && end.getTime() > Date.now();
@@ -31,6 +36,7 @@ export function trialOf(shop: PlanShop | null | undefined) {
 }
 
 export function planOf(shop: PlanShop | null | undefined): Plan {
+  if (SEMAFOR_FREE_FOR_ALL) return "pro";
   if (!shop) return "free";
   if (isOwnerShop(shop.domain) || isDemoShop(shop.domain)) return "pro";
   const p = normPlan(shop.plan);
@@ -56,7 +62,7 @@ export async function applyPlanChange(domain: string) {
 
 /** Read the active subscription from Shopify and store it on the Shop row. */
 export async function refreshPlan(admin: Admin, shop: { id: string; domain: string; plan?: string | null }): Promise<Plan> {
-  if (isOwnerShop(shop.domain) || isDemoShop(shop.domain)) {
+  if (SEMAFOR_FREE_FOR_ALL || isOwnerShop(shop.domain) || isDemoShop(shop.domain)) {
     if (shop.plan !== "pro") await db.shop.update({ where: { id: shop.id }, data: { plan: "pro" } });
     return "pro";
   }
@@ -96,6 +102,7 @@ export async function withinQuota(shop: { id: string; plan?: string | null; doma
 
 /** Banner data for the free Pro trial (overview + plans page): null when the store has no trial to talk about. */
 export async function trialBanner(shop: { id: string; country: string; plan?: string | null; domain?: string | null; trialEndsAt?: Date | null; installedAt?: Date | null }) {
+  if (SEMAFOR_FREE_FOR_ALL) return null;
   const t = trialOf(shop);
   if (!t.endsAt || isOwnerShop(shop.domain)) return null;
   if (!t.active && !t.ended) return null;
