@@ -5,7 +5,7 @@ type Admin = { graphql: (q: string, o?: any) => Promise<Response> };
 
 /** Shops that always have Pro (the owner's own stores). Comma-separated myshopify domains. */
 /** + the owner's development store used for the App Store review screencast (dev stores can't pick paid plans). */
-const OWNER_SHOPS = ["1nbnns-by.myshopify.com", "mihailiuc-nyprysws.myshopify.com", ...(process.env.SEMAFOR_PRO_SHOPS || "").split(",")]
+const OWNER_SHOPS = ["1nbnns-by.myshopify.com", "mihailiuc-nyprysws.myshopify.com", "cmxqgi-0g.myshopify.com", ...(process.env.SEMAFOR_PRO_SHOPS || "").split(",")]
   .map((s) => s.trim().toLowerCase()).filter(Boolean);
 
 /** Public demo store (fictional brand, invented customers): always Pro, never writes to the shared network. */
