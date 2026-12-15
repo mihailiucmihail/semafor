@@ -41,9 +41,14 @@ export async function linkDeviceAttempt(
     const all = dev ? [...ids, { kind: "device" as IdKind, raw: deviceId, normalized: dev, hash: hmacId(SECRET, "device", dev) }] : ids;
     if (!all.length) return;
 
-    // which blacklist entry does this buyer / browser belong to? (the oldest one wins)
+    // which blacklist entry does this buyer belong to? (the oldest one wins)
+    // Only the e-mail or phone typed in THIS checkout can tie it to an entry (Dec 2026, owner's rule: block only on an
+    // e-mail / phone match). A browser or an address alone used to pull every new e-mail typed from it into the entry,
+    // which then blocked by e-mail — that is how shared / mixed-up browsers blocked innocent buyers.
+    const strong = ids.filter((i) => i.kind === "email" || i.kind === "phone");
+    if (!strong.length) return;
     const hit = await db.identifier.findFirst({
-      where: { shopId: shop.id, hash: { in: all.map((i) => i.hash) }, entry: { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } },
+      where: { shopId: shop.id, hash: { in: strong.map((i) => i.hash) }, entry: { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } },
       orderBy: { entry: { createdAt: "asc" } },
       select: { entryId: true },
     });

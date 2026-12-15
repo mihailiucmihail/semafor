@@ -1,6 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import db from "../db.server";
 import { linkDeviceAttempt } from "../semafor/device-block.server";
+import { alertBlockedAttempt } from "../semafor/block-alert.server";
 
 /**
  * Receives checkout steps (and the cart before checkout, event "cart") from the Semafor pixel (Shopify Customer events).
@@ -72,6 +73,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   });
   // blacklisted buyer (or browser) → link this browser and whatever was typed to the entry, refresh the blocklist
   if (event !== "completed") void linkDeviceAttempt(shop, deviceId, { email: cut(b.email), phone: cut(b.phone, 40), firstName: cut(b.firstName, 80), lastName: cut(b.lastName, 80), address1: cut(b.address1), city: cut(b.city, 80), country: cut(b.country, 4)?.toUpperCase() ?? null }, cut(b.checkoutToken, 100));
+  // e-mail to the merchant when this buyer's e-mail / phone is on the list (payment hidden) — once per entry per day
+  if (event !== "completed" && (b.email || b.phone)) void alertBlockedAttempt(shop, { email: cut(b.email), phone: cut(b.phone, 40), firstName: cut(b.firstName, 80), lastName: cut(b.lastName, 80), city: cut(b.city, 80), country: cut(b.country, 4)?.toUpperCase() ?? null }, { total: Number.isFinite(Number(b.total)) && b.total !== null ? Number(b.total) : null, currency: cut(b.currency, 4), items: items ?? null });
   // retention (120 days) runs once a day from the scheduler — app/semafor/retention.server.ts
   return new Response("ok", { headers: CORS });
 };

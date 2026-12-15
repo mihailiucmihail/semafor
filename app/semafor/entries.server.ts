@@ -222,7 +222,11 @@ export async function buildCheckoutPayload(shopId: string, msg?: string) {
   const sh = (kind: string, n: string) => fastHash(`${kind}:${n}`);
   const buckets: Record<string, Set<string>> = { e: new Set(), p: new Set(), a: new Set(), d: new Set(), n: new Set(), w: new Set(), ne: new Set(), np: new Set() };
   const key: Record<string, string> = { email: "e", phone: "p", address: "a", device: "d" };
-  for (const r of rows) if (!(r.kind === "address" && isWeakAddress(r.normalized)) && !deviceExpired(r.kind, r.createdAt)) buckets[key[r.kind]].add(sh(r.kind, r.normalized));
+  // Dec 2026, owner's rule: payment is hidden only when the buyer's e-mail or phone is on the list. An address or a
+  // browser alone (shared flats, family / shop devices, mixed-up links) no longer blocks: such orders are only flagged
+  // on the order page (check-order). The buckets a / d stay in the payload, empty, so older Function versions still work.
+  const BLOCKS = new Set(["email", "phone"]);
+  for (const r of rows) if (BLOCKS.has(r.kind) && !(r.kind === "address" && isWeakAddress(r.normalized)) && !deviceExpired(r.kind, r.createdAt)) buckets[key[r.kind]].add(sh(r.kind, r.normalized));
   // Name-only entries (the merchant blocked a person by name, with no e-mail/phone/address): match the delivery name.
   // One word ("picioruș") = that word anywhere in first/last name; several words = the full name (any order).
   // Names that are only part of a fuller entry are NOT used here — too many people share a name.
