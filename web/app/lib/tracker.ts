@@ -1,0 +1,24 @@
+// The storefront script ("Statistică"): works on any platform, pasted once in the shop's custom code box.
+export const trackerJs = (endpoint: string, key: string) => `(function(){
+if(window.__smf)return;window.__smf=1;
+var E=${JSON.stringify(endpoint)},K=${JSON.stringify(key)},L=location,D=document,T0=Date.now();
+function id(n,store){try{var v=store.getItem(n);if(!v){v=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36)).replace(/-/g,'');store.setItem(n,v)}return v}catch(e){return 'x'}}
+var dev=id('_smf_dev',localStorage),ses=id('_smf_ses',sessionStorage);
+function utm(){var p=new URLSearchParams(L.search),o={};['utm_source','utm_medium','utm_campaign','utm_content','fbclid','gclid'].forEach(function(k){if(p.get(k))o[k]=p.get(k).slice(0,120)});return Object.keys(o).length?o:null}
+function send(ev,data){try{var b=JSON.stringify({k:K,d:dev,s:ses,e:ev,u:L.href.slice(0,500),t:D.title.slice(0,200),r:D.referrer.slice(0,300),m:utm(),x:data||null});if(!(navigator.sendBeacon&&navigator.sendBeacon(E,new Blob([b],{type:'text/plain'}))))fetch(E,{method:'POST',body:b,keepalive:true,headers:{'Content-Type':'text/plain'}})}catch(e){}}
+function product(){try{var s=D.querySelectorAll('script[type="application/ld+json"]');for(var i=0;i<s.length;i++){var j=JSON.parse(s[i].textContent),a=[].concat(j['@graph']||j);for(var k=0;k<a.length;k++)if(a[k]&&/Product/.test(a[k]['@type'])){var of=[].concat(a[k].offers||{})[0]||{};return{name:String(a[k].name||'').slice(0,150),price:of.price||of.lowPrice||null,cur:of.priceCurrency||null}}}}catch(e){}var og=D.querySelector('meta[property="og:type"]');if(og&&/product/i.test(og.content)){var t=D.querySelector('meta[property="og:title"]');return{name:(t&&t.content||D.title).slice(0,150)}}return null}
+var path=L.pathname.toLowerCase();
+var kind=/order-received|multumim|thank|success|confirmare|finalizata|comanda-plasata/.test(path)?'order':/checkout|finalizare|comanda|onepage/.test(path)?'checkout':/\\/(cart|cos|cos-de-cumparaturi|basket)(\\/|$)/.test(path)?'cart':'view';
+var p=kind==='view'?product():null;
+send(p?'product':kind,p);
+var cartRe=/add.?to.?cart|adaug[aă].{0,6}(in|în).{0,3}co[sș]|în co[sș]|in co[sș]|cump[aă]r[aă]|buy|add_to_cart|single_add_to_cart|btn-cart|addtocart/i;
+D.addEventListener('click',function(e){var el=e.target&&e.target.closest&&e.target.closest('button,a,input[type=submit]');if(!el)return;var s=(el.textContent||'')+' '+(el.className||'')+' '+(el.name||'')+' '+(el.getAttribute('href')||'')+' '+(el.value||'');if(cartRe.test(s))send('add_to_cart',p||product()||{label:(el.textContent||'').trim().slice(0,60)})},true);
+if(window.jQuery)try{jQuery(D.body).on('added_to_cart',function(){send('add_to_cart',p||product())})}catch(e){}
+var sent={};function field(el){var n=((el.name||'')+' '+(el.id||'')+' '+(el.type||'')+' '+(el.autocomplete||'')).toLowerCase(),v=(el.value||'').trim();if(!v)return;
+var o=null;if(/mail/.test(n)&&/@/.test(v))o={email:v.slice(0,120)};else if(/tel|phone|telefon/.test(n)&&v.replace(/\\D/g,'').length>=9)o={phone:v.slice(0,30)};else if(/first|prenume|last|nume|name/.test(n)&&!/user|company|firma/.test(n))o={name:v.slice(0,80)};
+if(!o)return;var key=JSON.stringify(o);if(sent[key])return;sent[key]=1;send('contact',o)}
+D.addEventListener('change',function(e){var el=e.target;if(el&&el.tagName==='INPUT')field(el)},true);
+D.addEventListener('blur',function(e){var el=e.target;if(el&&el.tagName==='INPUT')field(el)},true);
+var left=0;function leave(){if(left)return;left=1;send('leave',{seconds:Math.round((Date.now()-T0)/1000),scroll:Math.round(100*(scrollY+innerHeight)/Math.max(1,D.documentElement.scrollHeight))})}
+addEventListener('pagehide',leave);D.addEventListener('visibilitychange',function(){if(D.visibilityState==='hidden')leave()});
+})();`;

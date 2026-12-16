@@ -1,0 +1,179 @@
+// Semafor Web — standalone blacklist for any shop platform (GoMag, MerchantPro, WooCommerce, Shopify…).
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// One merchant (company). Logs in with e-mail + password, owns several stores.
+model Account {
+  id         String   @id @default(cuid())
+  email      String   @unique
+  name       String?
+  passHash   String
+  country    String   @default("RO")
+  settings   Json     @default("{}")   // { thresholds, network: {share, yellow, red}, alertEmail }
+  createdAt  DateTime @default(now())
+  sessions   Session[]
+  stores     Store[]
+  entries    BlockEntry[]
+  checks     OrderCheck[]
+  audits     AuditLog[]
+}
+
+model Session {
+  id        String   @id                // random token (cookie)
+  accountId String
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  @@index([accountId])
+}
+
+/// A connected online store. Credentials are AES-GCM encrypted with SECRET.
+model Store {
+  id          String    @id @default(cuid())
+  accountId   String
+  account     Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  platform    String                     // gomag | merchantpro | woocommerce | shopify
+  name        String
+  url         String                     // https://magazin.ro
+  creds       String                     // encrypted JSON
+  trackKey    String    @unique          // public key used by the tracking script
+  active      Boolean   @default(true)
+  markOrders  Boolean   @default(true)   // write a note / tag on red & yellow orders in the shop
+  syncedUntil DateTime?                  // orders created before this were already fetched
+  lastSyncAt  DateTime?
+  lastError   String?
+  createdAt   DateTime  @default(now())
+  checks      OrderCheck[]
+  events      VisitEvent[]
+  @@index([accountId])
+}
+
+enum Reason {
+  refuz_colet
+  chargeback
+  return_fraud
+  return_no_reason
+  abuse
+  other
+}
+
+enum IdKind {
+  email
+  phone
+  name
+  address
+  name_address
+  device
+}
+
+/// One blacklisted person; N identifiers.
+model BlockEntry {
+  id          String       @id @default(cuid())
+  accountId   String
+  account     Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  reason      Reason
+  note        String?
+  source      String       @default("manual") // manual | order | import
+  orderRef    String?                        // store order number it came from
+  shared      Boolean      @default(false)
+  createdBy   String?
+  createdAt   DateTime     @default(now())
+  deletedAt   DateTime?
+  identifiers Identifier[]
+  @@index([accountId, createdAt])
+}
+
+model Identifier {
+  id          String     @id @default(cuid())
+  entryId     String
+  entry       BlockEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  accountId   String
+  kind        IdKind
+  raw         String
+  normalized  String
+  hash        String
+  normVersion Int        @default(1)
+  createdAt   DateTime   @default(now())
+  @@index([accountId, hash])
+  @@index([hash])
+}
+
+/// Every order fetched from a store, with its traffic light.
+model OrderCheck {
+  id           String   @id @default(cuid())
+  accountId    String
+  account      Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  storeId      String
+  store        Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orderId      String                    // platform id
+  orderName    String                    // number shown to the merchant
+  orderedAt    DateTime
+  total        Float?
+  currency     String?
+  status       String?
+  payment      String?
+  customer     Json                      // { name, email, phone, address, city }
+  level        String                    // green | yellow | red (combined)
+  score        Int      @default(0)
+  networkShops Int      @default(0)
+  matched      Json     @default("[]")
+  marked       Boolean  @default(false)  // note / tag written in the shop
+  markError    String?
+  deviceId     String?                   // linked visitor (tracking script)
+  checkedAt    DateTime @default(now())
+  @@unique([storeId, orderId])
+  @@index([accountId, orderedAt])
+  @@index([accountId, level])
+}
+
+/// Network registry: hashes only, one vote per account.
+model NetworkReport {
+  id        String   @id @default(cuid())
+  hash      String
+  kind      IdKind
+  reason    Reason
+  country   String
+  accountRef String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  @@unique([hash, accountRef])
+  @@index([hash])
+}
+
+/// Storefront activity from the tracking script ("Statistică").
+model VisitEvent {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  deviceId  String
+  sessionId String?
+  event     String   // view | product | add_to_cart | cart | checkout | contact | order | leave
+  url       String?
+  title     String?
+  referrer  String?
+  utm       Json?
+  data      Json?    // { email, phone, name, product, price, seconds }
+  ip        String?
+  country   String?
+  ua        String?
+  createdAt DateTime @default(now())
+  @@index([storeId, createdAt])
+  @@index([storeId, deviceId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  accountId String
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  actor     String
+  action    String
+  entryId   String?
+  payload   Json?
+  at        DateTime @default(now())
+  @@index([accountId, at])
+}

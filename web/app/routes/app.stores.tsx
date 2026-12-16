@@ -1,0 +1,111 @@
+import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
+import { json } from "@remix-run/node";
+import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import { useState } from "react";
+import db from "~/lib/db.server";
+import { requireAccount } from "~/lib/auth.server";
+import { encrypt, token } from "~/lib/secret.server";
+import { PLATFORMS, type Platform } from "~/lib/connectors/types";
+import { connectorFromInput } from "~/lib/connectors";
+import { syncStore } from "~/lib/sync.server";
+import { origin } from "~/lib/connectors/http";
+import { fmtDate } from "~/components";
+
+export const meta: MetaFunction = () => [{ title: "Magazine — Semafor" }];
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const a = await requireAccount(request);
+  const stores = await db.store.findMany({ where: { accountId: a.id }, orderBy: { createdAt: "asc" }, select: { id: true, platform: true, name: true, url: true, trackKey: true, active: true, markOrders: true, lastSyncAt: true, lastError: true, createdAt: true, _count: { select: { checks: true, events: true } } } });
+  const base = process.env.APP_URL || new URL(request.url).origin;
+  return json({ stores, base });
+}
+
+export async function action({ request }: ActionFunctionArgs) {
+  const a = await requireAccount(request);
+  const f = await request.formData();
+  const intent = String(f.get("intent"));
+  const own = async () => { const id = String(f.get("id")); const s = await db.store.findFirst({ where: { id, accountId: a.id } }); if (!s) throw new Response("not found", { status: 404 }); return s; };
+  if (intent === "add") {
+    const platform = String(f.get("platform")) as Platform;
+    if (!PLATFORMS[platform]) return json({ error: "Alege platforma." }, { status: 400 });
+    let url = String(f.get("url") || "").trim();
+    const creds: Record<string, string> = {};
+    for (const fl of PLATFORMS[platform].fields) creds[fl.key] = String(f.get(fl.key) || "").trim();
+    if (platform === "shopify" && !url) url = "https://" + creds.domain;
+    try { url = origin(url); } catch { return json({ error: "Adresa magazinului nu e validă." }, { status: 400 }); }
+    if (Object.values(creds).some((v) => !v)) return json({ error: "Completează toate câmpurile cheii API." }, { status: 400 });
+    let name = String(f.get("name") || "").trim();
+    try { const n = await connectorFromInput(platform, url, creds).test(); name ||= n; }
+    catch (e: any) { return json({ error: `Magazinul nu a răspuns cu aceste chei: ${String(e?.message || e).slice(0, 200)}` }, { status: 400 }); }
+    const s = await db.store.create({ data: { accountId: a.id, platform, name: name || new URL(url).host, url, creds: encrypt(creds), trackKey: token(16) } });
+    syncStore(s.id).catch(() => {});
+    return json({ ok: `Magazinul ${s.name} e conectat. Verific comenzile din ultimele 30 de zile…` });
+  }
+  if (intent === "sync") { const s = await own(); try { const r = await syncStore(s.id); return json({ ok: `Sincronizat: ${r.fetched} comenzi citite.` }); } catch (e: any) { return json({ error: String(e?.message || e) }); } }
+  if (intent === "toggle") { const s = await own(); await db.store.update({ where: { id: s.id }, data: { active: !s.active } }); return json({ ok: s.active ? "Magazin oprit." : "Magazin pornit." }); }
+  if (intent === "mark") { const s = await own(); await db.store.update({ where: { id: s.id }, data: { markOrders: !s.markOrders } }); return json({ ok: "Salvat." }); }
+  if (intent === "delete") { const s = await own(); await db.store.delete({ where: { id: s.id } }); return json({ ok: "Magazin deconectat." }); }
+  return json({ error: "?" }, { status: 400 });
+}
+
+export default function Stores() {
+  const { stores, base } = useLoaderData<typeof loader>();
+  const d = useActionData<typeof action>() as any;
+  const busy = useNavigation().state !== "idle";
+  const [p, setP] = useState<Platform>("gomag");
+  const P = PLATFORMS[p];
+  return (
+    <>
+      <div className="head"><div><h1>Magazine</h1><div className="mute">Conectează magazinul cu o cheie API. Comenzile noi se verifică la fiecare 5 minute.</div></div></div>
+      {d?.error && <div className="err">{d.error}</div>}
+      {d?.ok && <div className="ok">{d.ok}</div>}
+      <div className="grid" style={{ gap: 14 }}>
+        {stores.map((s) => (
+          <div className="card" key={s.id}>
+            <div className="row">
+              <div><b>{s.name}</b> <span className="pill gray">{PLATFORMS[s.platform as Platform]?.label ?? s.platform}</span> {!s.active && <span className="pill red">oprit</span>}
+                <div className="small mute">{s.url} · {s._count.checks} comenzi verificate · {s._count.events} evenimente · ultima sincronizare {s.lastSyncAt ? fmtDate(s.lastSyncAt) : "—"}</div>
+                {s.lastError && <div className="small" style={{ color: "var(--red)" }}>Eroare: {s.lastError}</div>}
+              </div>
+              <Form method="post" className="row right">
+                <input type="hidden" name="id" value={s.id} />
+                <button className="btn ghost" name="intent" value="sync" disabled={busy}>Sincronizează acum</button>
+                <button className="btn ghost" name="intent" value="toggle" disabled={busy}>{s.active ? "Oprește" : "Pornește"}</button>
+                <button className="btn danger" name="intent" value="delete" disabled={busy} onClick={(e) => { if (!confirm("Deconectezi magazinul? Comenzile verificate și statistica lui se șterg.")) e.preventDefault(); }}>Deconectează</button>
+              </Form>
+            </div>
+            <Form method="post" className="row small" style={{ marginTop: 10 }}>
+              <input type="hidden" name="id" value={s.id} />
+              <span>Comenzile roșii și galbene primesc {PLATFORMS[s.platform as Platform]?.marks} în magazin: <b>{s.markOrders ? "da" : "nu"}</b></span>
+              <button className="btn ghost" style={{ padding: "4px 10px", fontSize: 12 }} name="intent" value="mark">{s.markOrders ? "Oprește" : "Pornește"}</button>
+            </Form>
+            <details style={{ marginTop: 12 }}>
+              <summary>Codul pentru statistică (se pune o singură dată pe site)</summary>
+              <p className="small mute">Lipește-l în câmpul pentru cod propriu din header / footer ({s.platform === "gomag" ? "Gomag → Setări → Coduri externe → Header" : s.platform === "merchantpro" ? "MerchantPro → Setări → Coduri de urmărire → Head" : s.platform === "woocommerce" ? "WordPress → un plugin de tip «Insert Headers and Footers» → Header" : "Shopify → Magazin online → Teme → Editează codul → theme.liquid, înainte de </head>"}). Arată în «Statistică» fiecare vizitator: ce a văzut, ce a pus în coș, unde a plecat.</p>
+              <pre>{`<script async src="${base}/t.js?k=${s.trackKey}"></script>`}</pre>
+            </details>
+          </div>
+        ))}
+        <div className="card">
+          <h2>Conectează un magazin</h2>
+          <Form method="post">
+            <input type="hidden" name="intent" value="add" />
+            <div className="grid g2">
+              <div className="field"><label>Platformă</label>
+                <select name="platform" value={p} onChange={(e) => setP(e.target.value as Platform)}>
+                  {Object.entries(PLATFORMS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                </select></div>
+              <div className="field"><label>Adresa magazinului</label><input name="url" placeholder="https://magazinul-meu.ro" required={p !== "shopify"} /></div>
+              {P.fields.map((fl) => (
+                <div className="field" key={p + fl.key}><label>{fl.label}</label><input name={fl.key} type={fl.secret ? "password" : "text"} autoComplete="off" required />{fl.help && <div className="help">{fl.help}</div>}</div>
+              ))}
+              <div className="field"><label>Nume (opțional)</label><input name="name" placeholder="se ia din magazin" /></div>
+            </div>
+            <button className="btn" disabled={busy}>{busy ? "Verific cheile…" : "Conectează"}</button>
+            <p className="small mute" style={{ marginBottom: 0 }}>Cheile se păstrează criptate. Semafor citește doar comenzile și scrie {P.marks} la comenzile roșii și galbene.</p>
+          </Form>
+        </div>
+      </div>
+    </>
+  );
+}
