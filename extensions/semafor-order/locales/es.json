@@ -16,5 +16,28 @@
   },
   "network": "Reportado por {{n}} tienda(s) de la red",
   "inList": "Este cliente está en la lista negra.",
-  "howToAdd": "Para agregarlo a la lista negra: “Más acciones” → “Semafor: agregar a la lista negra”."
+  "howToAdd": "Para agregarlo a la lista negra: “Más acciones” → “Semafor: agregar a la lista negra”.",
+  "src": {
+    "heading": "De dónde vino el pedido",
+    "meta_ads": "Anuncio de Meta (Facebook / Instagram)",
+    "google_ads": "Anuncio de Google (clic de pago)",
+    "google_shopping": "Google Shopping — ficha gratuita",
+    "google": "Búsqueda de Google (gratis)",
+    "email": "E-mail",
+    "instagram": "Instagram (sin anuncio)",
+    "facebook": "Facebook (sin anuncio)",
+    "tiktok": "TikTok",
+    "direct": "Visita directa",
+    "other": "Otro sitio",
+    "unknown": "Shopify no muestra el origen de este pedido",
+    "campaign": "Campaña: {{name}}",
+    "ad": "Anuncio: {{name}}",
+    "product": "Producto en Google: {{name}}",
+    "landed": "Entró en {{page}}",
+    "from": "Vino de {{site}}",
+    "first": "primera visita",
+    "last": "última visita antes del pedido",
+    "preview": "Abrir el anuncio",
+    "notReady": "Shopify aún no ha preparado los datos de la visita; vuelve a mirar en unos minutos."
+  }
 }

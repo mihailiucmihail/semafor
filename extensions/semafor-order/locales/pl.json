@@ -16,5 +16,28 @@
   },
   "network": "Zgłoszony przez sklepy w sieci: {{n}}",
   "inList": "Ten klient jest na czarnej liście.",
-  "howToAdd": "Aby dodać go do czarnej listy: „Więcej czynności” → „Semafor: dodaj do czarnej listy”."
+  "howToAdd": "Aby dodać go do czarnej listy: „Więcej czynności” → „Semafor: dodaj do czarnej listy”.",
+  "src": {
+    "heading": "Skąd przyszło zamówienie",
+    "meta_ads": "Reklama Meta (Facebook / Instagram)",
+    "google_ads": "Reklama Google (płatne kliknięcie)",
+    "google_shopping": "Google Zakupy — bezpłatna oferta",
+    "google": "Wyszukiwarka Google (bezpłatnie)",
+    "email": "E-mail",
+    "instagram": "Instagram (nie reklama)",
+    "facebook": "Facebook (nie reklama)",
+    "tiktok": "TikTok",
+    "direct": "Wejście bezpośrednie",
+    "other": "Inna strona",
+    "unknown": "Shopify nie pokazuje źródła tego zamówienia",
+    "campaign": "Kampania: {{name}}",
+    "ad": "Reklama: {{name}}",
+    "product": "Produkt w Google: {{name}}",
+    "landed": "Wszedł na {{page}}",
+    "from": "Przyszedł z {{site}}",
+    "first": "pierwsza wizyta",
+    "last": "ostatnia wizyta przed zamówieniem",
+    "preview": "Otwórz reklamę",
+    "notReady": "Shopify jeszcze nie przygotował danych wizyty — sprawdź ponownie za kilka minut."
+  }
 }

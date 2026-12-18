@@ -16,5 +16,28 @@
   },
   "network": "Raportat de magazine din rețea: {{n}}",
   "inList": "Clientul este în lista neagră.",
-  "howToAdd": "Ca să-l adaugi în lista neagră: „Mai multe acțiuni” → „Semafor: adaugă în lista neagră”."
+  "howToAdd": "Ca să-l adaugi în lista neagră: „Mai multe acțiuni” → „Semafor: adaugă în lista neagră”.",
+  "src": {
+    "heading": "De unde a venit comanda",
+    "meta_ads": "Reclamă Meta (Facebook / Instagram)",
+    "google_ads": "Reclamă Google (clic plătit)",
+    "google_shopping": "Google Shopping — afișare gratuită",
+    "google": "Căutare Google (gratuit)",
+    "email": "E-mail",
+    "instagram": "Instagram (fără reclamă)",
+    "facebook": "Facebook (fără reclamă)",
+    "tiktok": "TikTok",
+    "direct": "Acces direct",
+    "other": "Alt site",
+    "unknown": "Shopify nu arată sursa acestei comenzi",
+    "campaign": "Campanie: {{name}}",
+    "ad": "Reclamă: {{name}}",
+    "product": "Produs în Google: {{name}}",
+    "landed": "A intrat pe {{page}}",
+    "from": "A venit de pe {{site}}",
+    "first": "prima vizită",
+    "last": "ultima vizită înainte de comandă",
+    "preview": "Deschide reclama",
+    "notReady": "Shopify încă nu a pregătit datele vizitei — verifică din nou peste câteva minute."
+  }
 }

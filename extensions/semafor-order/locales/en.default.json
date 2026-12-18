@@ -16,5 +16,28 @@
   },
   "network": "Reported by {{n}} store(s) in the network",
   "inList": "This customer is on the blacklist.",
-  "howToAdd": "To add them to the blacklist: “More actions” → “Semafor: add to blacklist”."
+  "howToAdd": "To add them to the blacklist: “More actions” → “Semafor: add to blacklist”.",
+  "src": {
+    "heading": "Where the order came from",
+    "meta_ads": "Meta ad (Facebook / Instagram)",
+    "google_ads": "Google ad (paid click)",
+    "google_shopping": "Google Shopping — free listing",
+    "google": "Google search (free)",
+    "email": "E-mail",
+    "instagram": "Instagram (not an ad)",
+    "facebook": "Facebook (not an ad)",
+    "tiktok": "TikTok",
+    "direct": "Direct visit",
+    "other": "Another site",
+    "unknown": "Shopify shows no source for this order",
+    "campaign": "Campaign: {{name}}",
+    "ad": "Ad: {{name}}",
+    "product": "Product in Google: {{name}}",
+    "landed": "Landed on {{page}}",
+    "from": "Came from {{site}}",
+    "first": "first visit",
+    "last": "last visit before the order",
+    "preview": "Open the ad",
+    "notReady": "Shopify hasn't prepared the visit data yet — check again in a few minutes."
+  }
 }

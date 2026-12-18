@@ -16,5 +16,28 @@
   },
   "network": "Signalé par {{n}} boutique(s) du réseau",
   "inList": "Ce client est dans la liste noire.",
-  "howToAdd": "Pour l'ajouter à la liste noire : « Plus d'actions » → « Semafor : ajouter à la liste noire »."
+  "howToAdd": "Pour l'ajouter à la liste noire : « Plus d'actions » → « Semafor : ajouter à la liste noire ».",
+  "src": {
+    "heading": "D’où vient la commande",
+    "meta_ads": "Publicité Meta (Facebook / Instagram)",
+    "google_ads": "Annonce Google (clic payant)",
+    "google_shopping": "Google Shopping — fiche gratuite",
+    "google": "Recherche Google (gratuit)",
+    "email": "E-mail",
+    "instagram": "Instagram (sans publicité)",
+    "facebook": "Facebook (sans publicité)",
+    "tiktok": "TikTok",
+    "direct": "Visite directe",
+    "other": "Autre site",
+    "unknown": "Shopify n’indique pas la source de cette commande",
+    "campaign": "Campagne : {{name}}",
+    "ad": "Publicité : {{name}}",
+    "product": "Produit sur Google : {{name}}",
+    "landed": "Arrivé sur {{page}}",
+    "from": "Venu de {{site}}",
+    "first": "première visite",
+    "last": "dernière visite avant la commande",
+    "preview": "Ouvrir la publicité",
+    "notReady": "Shopify n’a pas encore préparé les données de visite — revenez dans quelques minutes."
+  }
 }

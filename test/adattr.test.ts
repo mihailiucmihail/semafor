@@ -111,3 +111,22 @@ test('ad label never shows a bare Meta id', () => {
   assert.equal(_al({ campaign: 'ROMANIA MIA', ad: 'Reel 1' }), 'ROMANIA MIA');
   assert.equal(_al({ campaign: null, ad: '120252784781220594' }), 'Reclamă Meta · …0594');
 });
+
+test("Google: free Shopping listing vs paid click vs search (VisorCar #1013)", async () => {
+  const { productHandle } = await import("../core/adattr.ts");
+  const feed = { source: "google", medium: "cpc", campaign: "fi_shopping", content: "sag_organic" };
+  const g = (landing: string, utm: any, src = "Google") => ({ source: src, sourceType: null, landingPage: landing, utmParameters: utm });
+  assert.equal(classifyVisit(g("https://visorcar.com/fi/products/visorcar", feed)).channel, "google_shopping");
+  assert.equal(classifyVisit(g("https://visorcar.com/fi/products/visorcar?utm_source=google&utm_content=sag_organic", feed)).channel, "google_shopping");
+  const paid = classifyVisit(g("https://visorcar.com/fi/products/visorcar?utm_campaign=fi_shopping&gad_source=1&gad_campaignid=2233&gclid=abc", feed));
+  assert.equal(paid.channel, "google_ads"); assert.equal(paid.campaign, "2233");
+  const named = classifyVisit(g("https://x.com/?gclid=abc", { source: "google", medium: "cpc", campaign: "Visor FI" }));
+  assert.equal(named.channel, "google_ads"); assert.equal(named.campaign, "Visor FI");
+  assert.equal(classifyVisit(g("https://x.com/products/a?srsltid=AfmB", null)).channel, "google_shopping");
+  assert.equal(classifyVisit(g("https://fluffzoo.com/it/products/squirrel-chase-toy", null)).channel, "google");
+  // the paid Google visit wins over a later direct / search visit
+  const o = orderSource({ firstVisit: g("https://x.com/?gclid=1", feed), lastVisit: g("https://x.com/", null, "Google") });
+  assert.equal(o.channel, "google_ads"); assert.equal(o.touch, "first");
+  assert.equal(productHandle("https://visorcar.com/fi/products/visorcar?x=1"), "visorcar");
+  assert.equal(productHandle("https://visorcar.com/"), null);
+});

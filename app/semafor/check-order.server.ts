@@ -2,6 +2,7 @@
 // 1) extract + normalize identifiers  2) look up own list  3) ask network  4) score
 // 5) write OrderCheck  6) act in Shopify: tag + risk assessment (+ optional cancel)
 import type { PrismaClient } from '@prisma/client';
+import { tagOrderOrigin } from './origin.server';
 import { extractIdentifiers, scoreOrder, combinedLevel, deviceExpired, type ScoreResult, type Level } from '../../core/score';
 import { hmacId, shopRef } from '../../core/hash';
 import type { IdKind } from '../../core/normalize';
@@ -215,6 +216,8 @@ export async function checkOrder(opts: {
 
   // Was it brought by Semafor (pop-up / reminder e-mail)? Only for new orders (webhook), not for re-checks / backfill.
   if (!opts.skipCancel) await attributeOrder(db, admin, { id: shopId, domain: opts.shopDomain, settings: opts.settings }, order);
+  // Where the buyer came from (Meta ad / Google ad / free Google Shopping / search…): order tag "Source: …"
+  if (!opts.skipCancel) tagOrderOrigin(admin, opts.shopDomain, order.admin_graphql_api_id, shopLang({ domain: opts.shopDomain, settings: opts.settings } as any) === 'ro' ? 'ro' : 'en');
 
   return { ...result, combined, action, related };
 }

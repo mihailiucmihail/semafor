@@ -2,14 +2,16 @@
 // Input: Shopify's customerJourneySummary of the order (first and last visit, with UTM parameters).
 // Pure — no I/O; the Shopify / Meta calls live in app/semafor/adorders.server.ts.
 
-export type Channel = 'meta_ads' | 'email' | 'instagram' | 'facebook' | 'google' | 'tiktok' | 'direct' | 'other' | 'unknown';
+export type Channel = 'meta_ads' | 'google_ads' | 'google_shopping' | 'email' | 'instagram' | 'facebook' | 'google' | 'tiktok' | 'direct' | 'other' | 'unknown';
 
 export const CHANNEL_LABEL: Record<Channel, string> = {
   meta_ads: 'Реклама Meta',
+  google_ads: 'Реклама Google',
+  google_shopping: 'Google Покупки (бесплатно)',
   email: 'E-mail рассылка',
   instagram: 'Instagram (без рекламы)',
   facebook: 'Facebook (без рекламы)',
-  google: 'Google',
+  google: 'Поиск Google',
   tiktok: 'TikTok',
   direct: 'Прямой заход',
   other: 'Другие сайты',
@@ -28,6 +30,32 @@ export type VisitInfo = {
 };
 
 const low = (s: unknown) => String(s ?? '').trim().toLowerCase();
+
+/** Query parameters of a landing page URL (empty when it has none or is not a URL). */
+export function landingParams(url: string | null | undefined): URLSearchParams {
+  const s = String(url ?? '');
+  const i = s.indexOf('?');
+  if (i < 0) return new URLSearchParams();
+  try { return new URLSearchParams(s.slice(i + 1).split('#')[0]); } catch { return new URLSearchParams(); }
+}
+/** A paid Google click leaves one of these in the link (Google Ads auto-tagging). */
+const GOOGLE_CLICK_IDS = ['gclid', 'gbraid', 'wbraid', 'gad_source', 'gad_campaignid'];
+/**
+ * Labels that Shopify's Google & YouTube app puts on EVERY product link of its feed (free listings and paid Shopping
+ * ads alike): utm_content / utm_campaign "sag_organic", utm_medium "product_sync", campaign "<country>_shopping".
+ * Without a Google click id they mean a free Google Shopping listing, even with utm_medium=cpc.
+ */
+const isFeedLabel = (u: Utm) => {
+  const c = low(u?.campaign), ct = low(u?.content), m = low(u?.medium);
+  return ct === 'sag_organic' || c === 'sag_organic' || m === 'product_sync' || /(^|_)shopping$/.test(c);
+};
+
+/** Product handle of a landing page ("/fi/products/visorcar?x" → "visorcar"). */
+export function productHandle(url: string | null | undefined): string | null {
+  const m = String(url ?? '').match(/\/products\/([^/?#]+)/);
+  if (!m) return null;
+  try { return decodeURIComponent(m[1]).toLowerCase(); } catch { return m[1].toLowerCase(); }
+}
 const META_SOURCES = ['facebook', 'fb', 'ig', 'instagram', 'meta', 'an', 'msg', 'threads'];
 
 /** One visit → channel (+ campaign / ad for Meta ads). */
@@ -37,6 +65,15 @@ export function classifyVisit(v: Visit): VisitInfo {
   const u = v.utmParameters || null;
   const src = low(u?.source), med = low(u?.medium), camp = String(u?.campaign ?? '').trim();
   const content = String(u?.content ?? '').trim(), term = String(u?.term ?? '').trim();
+  // Google: paid click (click id in the link) → ad; the Shopping feed's own labels → free listing
+  const qp = landingParams(v.landingPage);
+  const gClick = GOOGLE_CLICK_IDS.some((k) => qp.has(k));
+  const googleish = src.includes('google') || low(v.source).includes('google') || low(qp.get('utm_source')).includes('google');
+  if (gClick && (googleish || !src)) {
+    const cid = qp.get('gad_campaignid') || null;
+    return { channel: 'google_ads', campaign: (camp && !isFeedLabel(u) ? camp : null) || cid, adset: null, ad: null };
+  }
+  if (googleish && (isFeedLabel(u) || qp.has('srsltid'))) return { channel: 'google_shopping', ...none };
   if (u && (src || med || camp)) {
     if (src === 'shopify_email' || med === 'email' || src === 'email' || src === 'newsletter') return { channel: 'email', ...none };
     // our ad links: utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.name}}…  (also Meta's own {{…id}} links)
@@ -63,6 +100,9 @@ export function classifyVisit(v: Visit): VisitInfo {
   return { channel: 'other', ...none };
 }
 
+/** Paid ads (they win over the other visit when deciding the order's source). */
+export const isAdChannel = (c: Channel) => c === 'meta_ads' || c === 'google_ads';
+
 export type OrderSource = VisitInfo & {
   /** which visit carried the ad / the channel: 'last' (last click before the order) or 'first' (the first visit) */
   touch: 'last' | 'first' | null;
@@ -78,8 +118,8 @@ export function orderSource(j: { firstVisit?: Visit; lastVisit?: Visit } | null 
   const first = classifyVisit(j?.firstVisit), last = classifyVisit(j?.lastVisit);
   const hasFirst = !!j?.firstVisit, hasLast = !!j?.lastVisit;
   if (!hasFirst && !hasLast) return { ...first, channel: 'unknown', touch: null, also: null };
-  if (last.channel === 'meta_ads') return { ...last, touch: 'last', also: hasFirst && first.channel !== 'meta_ads' ? first.channel : null };
-  if (first.channel === 'meta_ads') return { ...first, touch: 'first', also: hasLast ? last.channel : null };
+  if (isAdChannel(last.channel)) return { ...last, touch: 'last', also: hasFirst && first.channel !== last.channel ? first.channel : null };
+  if (isAdChannel(first.channel)) return { ...first, touch: 'first', also: hasLast ? last.channel : null };
   if (hasLast && last.channel !== 'direct' && last.channel !== 'unknown') return { ...last, touch: 'last', also: hasFirst && first.channel !== last.channel ? first.channel : null };
   if (hasFirst && first.channel !== 'unknown') return { ...first, touch: 'first', also: hasLast && last.channel !== first.channel ? last.channel : null };
   return { ...last, touch: 'last', also: null };

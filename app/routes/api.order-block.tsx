@@ -7,6 +7,8 @@ import { fetchOrder } from "../semafor/backfill.server";
 import { createEntry, findExisting, pushCheckoutMetafield, type EntryInput } from "../semafor/entries.server";
 import { REASONS, type Reason } from "../../core/reasons";
 import { trMsg, isLang, type Lang } from "../i18n";
+import { orderOrigin } from "../semafor/origin.server";
+import { shopLang } from "../i18n.server";
 
 /** The admin extensions send their UI language ("en" / "ro"); without it the texts stay as stored (Romanian). */
 const langOf = (v: unknown): Lang => (isLang(v) ? v : "ro");
@@ -61,8 +63,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   try {
     const st = await status(admin, shop, orderId);
     const o: any = await fetchOrder(admin, orderId);
-    const existing = await findExisting(shop.id, orderInput(o, orderId), shop.country);
-    return cors(json({ ...localized(st, lang), existing: existingJson(existing) }));
+    const [existing, origin] = await Promise.all([
+      findExisting(shop.id, orderInput(o, orderId), shop.country),
+      orderOrigin(admin as any, shop.domain, orderId, { tag: true, tagLang: shopLang(shop as any) === "ro" ? "ro" : "en" }),
+    ]);
+    return cors(json({ ...localized(st, lang), existing: existingJson(existing), origin }));
   }
   catch (e: any) { return cors(json({ error: trMsg(lang, String(e?.message || e)) }, 500)); }
 };
