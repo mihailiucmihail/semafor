@@ -116,16 +116,19 @@ test("Google: free Shopping listing vs paid click vs search (VisorCar #1013)", a
   const { productHandle } = await import("../core/adattr.ts");
   const feed = { source: "google", medium: "cpc", campaign: "fi_shopping", content: "sag_organic" };
   const g = (landing: string, utm: any, src = "Google") => ({ source: src, sourceType: null, landingPage: landing, utmParameters: utm });
-  assert.equal(classifyVisit(g("https://visorcar.com/fi/products/visorcar", feed)).channel, "google_shopping");
-  assert.equal(classifyVisit(g("https://visorcar.com/fi/products/visorcar?utm_source=google&utm_content=sag_organic", feed)).channel, "google_shopping");
-  const paid = classifyVisit(g("https://visorcar.com/fi/products/visorcar?utm_campaign=fi_shopping&gad_source=1&gad_campaignid=2233&gclid=abc", feed));
+  // #1013: our paid Shopping campaign "VisorCar FI · Товары" (suffix utm_medium=cpc&utm_campaign=fi_shopping)
+  const p1013 = classifyVisit(g("https://visorcar.com/fi/products/visorcar", feed));
+  assert.equal(p1013.channel, "google_ads"); assert.equal(p1013.campaign, "fi_shopping");
+  const free = { source: "google", medium: "product_sync", campaign: "sag_organic", content: "sag_organic" };
+  assert.equal(classifyVisit(g("https://visorcar.com/fi/products/visorcar", free)).channel, "google_shopping");
+  const paid = classifyVisit(g("https://visorcar.com/fi/products/visorcar?gad_source=1&gad_campaignid=2233&gclid=abc", free));
   assert.equal(paid.channel, "google_ads"); assert.equal(paid.campaign, "2233");
   const named = classifyVisit(g("https://x.com/?gclid=abc", { source: "google", medium: "cpc", campaign: "Visor FI" }));
   assert.equal(named.channel, "google_ads"); assert.equal(named.campaign, "Visor FI");
   assert.equal(classifyVisit(g("https://x.com/products/a?srsltid=AfmB", null)).channel, "google_shopping");
   assert.equal(classifyVisit(g("https://fluffzoo.com/it/products/squirrel-chase-toy", null)).channel, "google");
   // the paid Google visit wins over a later direct / search visit
-  const o = orderSource({ firstVisit: g("https://x.com/?gclid=1", feed), lastVisit: g("https://x.com/", null, "Google") });
+  const o = orderSource({ firstVisit: g("https://x.com/?gclid=1", free), lastVisit: g("https://x.com/", null, "Google") });
   assert.equal(o.channel, "google_ads"); assert.equal(o.touch, "first");
   assert.equal(productHandle("https://visorcar.com/fi/products/visorcar?x=1"), "visorcar");
   assert.equal(productHandle("https://visorcar.com/"), null);

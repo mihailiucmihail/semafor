@@ -47,7 +47,7 @@ const GOOGLE_CLICK_IDS = ['gclid', 'gbraid', 'wbraid', 'gad_source', 'gad_campai
  */
 const isFeedLabel = (u: Utm) => {
   const c = low(u?.campaign), ct = low(u?.content), m = low(u?.medium);
-  return ct === 'sag_organic' || c === 'sag_organic' || m === 'product_sync' || /(^|_)shopping$/.test(c);
+  return ct === 'sag_organic' || c === 'sag_organic' || m === 'product_sync';
 };
 
 /** Product handle of a landing page ("/fi/products/visorcar?x" → "visorcar"). */
@@ -69,9 +69,12 @@ export function classifyVisit(v: Visit): VisitInfo {
   const qp = landingParams(v.landingPage);
   const gClick = GOOGLE_CLICK_IDS.some((k) => qp.has(k));
   const googleish = src.includes('google') || low(v.source).includes('google') || low(qp.get('utm_source')).includes('google');
-  if (gClick && (googleish || !src)) {
+  // our own Google Ads campaigns carry utm_medium=cpc in their URL suffix (e.g. campaign "fi_shopping"); Shopify's free
+  // feed links use utm_medium=product_sync and campaign "sag_organic" — cpc + a campaign of ours = a paid click
+  const paidMedium = ['cpc', 'ppc', 'paid', 'paidsearch', 'paid_search'].includes(med) && low(camp) !== 'sag_organic';
+  if ((gClick || (paidMedium && src.includes('google'))) && (googleish || !src)) {
     const cid = qp.get('gad_campaignid') || null;
-    return { channel: 'google_ads', campaign: (camp && !isFeedLabel(u) ? camp : null) || cid, adset: null, ad: null };
+    return { channel: 'google_ads', campaign: (camp && low(camp) !== 'sag_organic' ? camp : null) || cid, adset: null, ad: null };
   }
   if (googleish && (isFeedLabel(u) || qp.has('srsltid'))) return { channel: 'google_shopping', ...none };
   if (u && (src || med || camp)) {
