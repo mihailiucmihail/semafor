@@ -951,7 +951,17 @@
   "trial.endedBody": "Twój sklep jest teraz na planie Free: zamówienia są nadal sprawdzane (50 miesięcznie), ale blokada przy składaniu zamówienia, przypomnienia i pop-up są wyłączone. Wybierz plan, aby je ponownie włączyć — Twoje ustawienia są zapisane.",
   "trial.endedStats": "W okresie próbnym — {stats}.",
   "trial.badge": "za darmo · dni: {n}",
-  "trial.afterTrial": "Po okresie próbnym"
+  "trial.afterTrial": "Po okresie próbnym",
+  "stats.src.meta_ads": "Reklama Meta",
+  "stats.src.google_ads": "Reklama Google",
+  "stats.src.google_shopping": "Google bezpłatnie (produkt)",
+  "stats.src.google": "Wyszukiwarka Google",
+  "stats.src.email": "E-mail",
+  "stats.src.instagram": "Instagram",
+  "stats.src.facebook": "Facebook",
+  "stats.src.tiktok": "TikTok",
+  "stats.src.direct": "Bezpośrednio",
+  "stats.src.other": "Inna strona"
  },
  "server": [
   "Brak prawidłowego identyfikatora (e-mail, telefon, imię i nazwisko + adres).",

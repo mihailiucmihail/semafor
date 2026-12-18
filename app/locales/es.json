@@ -951,7 +951,17 @@
   "trial.endedBody": "Tu tienda está ahora en el plan Free: los pedidos se siguen verificando (50 al mes), pero el bloqueo en el checkout, los recordatorios y el pop-up están desactivados. Elige un plan para volver a activarlos; tu configuración se conserva.",
   "trial.endedStats": "Durante la prueba — {stats}.",
   "trial.badge": "gratis · quedan {n} días",
-  "trial.afterTrial": "Después de la prueba"
+  "trial.afterTrial": "Después de la prueba",
+  "stats.src.meta_ads": "Anuncio de Meta",
+  "stats.src.google_ads": "Anuncio de Google",
+  "stats.src.google_shopping": "Google gratis (producto)",
+  "stats.src.google": "Búsqueda de Google",
+  "stats.src.email": "E-mail",
+  "stats.src.instagram": "Instagram",
+  "stats.src.facebook": "Facebook",
+  "stats.src.tiktok": "TikTok",
+  "stats.src.direct": "Directo",
+  "stats.src.other": "Otro sitio"
  },
  "server": [
   "No hay un identificador válido (correo, teléfono, nombre + dirección).",

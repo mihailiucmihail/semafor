@@ -1,4 +1,5 @@
 import type { LoaderFunctionArgs } from "@remix-run/node";
+import { orderSources } from "../semafor/origin.server";
 import { useLoaderData, useSearchParams } from "@remix-run/react";
 import { useEffect, useState } from "react";
 import { Page, Layout, Card, BlockStack, InlineGrid, InlineStack, Text, IndexTable, Badge, Select, Banner, Box, Link, Avatar, Button, TextField } from "@shopify/polaris";
@@ -51,11 +52,18 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const pick = c.lists[f as keyof typeof c.lists] ?? c.lists.all;
     rows = pick.map(c.row);
   }
+  // where each shown order came from (Meta ad / Google ad / search…), from Shopify's visit data
+  const shownRows = rows.slice(0, n);
+  const withOrder = shownRows.filter((r: any) => r.orderId).map((r: any) => String(r.orderId));
+  if (withOrder.length) {
+    const src = await orderSources(admin as any, withOrder).catch(() => new Map());
+    for (const r of shownRows) if (r.orderId && src.has(String(r.orderId))) r.src = src.get(String(r.orderId));
+  }
   return {
     days, f, q, found, since: c.since, at: c.at, n, sn,
     kpi: c.kpi, orders: c.orders,
     suspicious: c.suspicious.slice(0, sn), suspiciousTotal: c.suspicious.length,
-    devices: rows.slice(0, n), devicesTotal: rows.length,
+    devices: shownRows, devicesTotal: rows.length,
     storeHandle, attr: c.attr,
   };
 };
@@ -210,6 +218,10 @@ async function computeStats(shop: Awaited<ReturnType<typeof ensureShop>>, admin:
     attr: await (async () => { await backfillAttribution(db, admin as any, shop); return attributionSummary(db, shop.id, 30); })(),
   };
 }
+
+/** Order source badge: "Reclamă Google · fi_shopping", "Căutare Google"… */
+const SRC_TONE: Record<string, "success" | "info" | "attention" | undefined> = { meta_ads: "success", google_ads: "success", google_shopping: "info", google: "info" };
+const srcText = (s: { channel: string; campaign?: string | null }, tr: (k: any, v?: any) => string) => tr(`stats.src.${s.channel}`) + (s.campaign ? ` · ${s.campaign}` : "");
 
 const initials = (s: string) => (s.split(/[\s@.]+/).filter(Boolean).slice(0, s.includes("@") ? 1 : 2).map((w) => w[0]).join("") || "?").toUpperCase();
 
@@ -383,6 +395,7 @@ export default function Stats() {
                             : <><Badge tone={d.matched.length ? "critical" : undefined}>{tr(d.matched.length ? "stats.blackNoOrder" : "stats.abandoned")}</Badge><span className="sf-cl-muted">{tr(`stats.step.${stepKey}` as TKey)}</span></>}
                           {d.popup && <Badge tone="magic">{tr(d.popupSource === "cart" ? "popup.origin.cart" : d.popupSource === "site" ? "popup.origin.site" : "popup.badge")}</Badge>}
                           {d.ad && <Badge tone="success">{`▶ ${d.ad}`}</Badge>}
+                          {d.src && d.src.channel !== "unknown" && !(d.ad && d.src.channel === "meta_ads") && <Badge tone={SRC_TONE[d.src.channel] ?? undefined}>{srcText(d.src, tr)}</Badge>}
                           {d.mail && <Badge tone={d.mail.orderedAfter ? "success" : d.mail.back ? "attention" : "info"}>{`✉ ${d.mail.count}` + (d.mail.orderedAfter ? " · " + tr("stats.orderedAfter") : d.mail.back ? " · " + tr("stats.cameBack") : "")}</Badge>}
                           <Link url={`/app/client/${d.dev}`}>{tr(d.steps === 1 ? "stats.stepsOne" : "stats.stepsMany", { n: d.steps })}</Link>
                         </div>
@@ -436,7 +449,7 @@ export default function Stats() {
                           </IndexTable.Cell>
                           <IndexTable.Cell>
                             {d.orderId
-                              ? <Button variant="plain" url={`https://admin.shopify.com/store/${storeHandle}/orders/${d.orderId}`} target="_top">{d.orderName || tr("stats.order")}</Button>
+                              ? <BlockStack gap="100" inlineAlign="start"><Button variant="plain" url={`https://admin.shopify.com/store/${storeHandle}/orders/${d.orderId}`} target="_top">{d.orderName || tr("stats.order")}</Button>{d.src && d.src.channel !== "unknown" && <Badge tone={SRC_TONE[d.src.channel] ?? undefined}>{srcText(d.src, tr)}</Badge>}</BlockStack>
                               : d.matched.length ? <Badge tone="critical">{tr("stats.blackNoOrder")}</Badge> : <Badge>{tr("stats.abandoned")}</Badge>}
                           </IndexTable.Cell>
                           <IndexTable.Cell><Text as="span" variant="bodySm"><span className="sf-nowrap">{short(d.last)}</span></Text></IndexTable.Cell>

@@ -951,7 +951,17 @@
   "trial.endedBody": "Магазин теперь на плане Free: заказы по-прежнему проверяются (50 в месяц), но блокировка при оформлении, письма-напоминания и pop-up выключены. Выберите план, чтобы включить их снова, — настройки сохранены.",
   "trial.endedStats": "За пробный период — {stats}.",
   "trial.badge": "бесплатно · ещё {n} дн.",
-  "trial.afterTrial": "После пробного периода"
+  "trial.afterTrial": "После пробного периода",
+  "stats.src.meta_ads": "Реклама Meta",
+  "stats.src.google_ads": "Реклама Google",
+  "stats.src.google_shopping": "Google бесплатно (товар)",
+  "stats.src.google": "Поиск Google",
+  "stats.src.email": "E-mail",
+  "stats.src.instagram": "Instagram",
+  "stats.src.facebook": "Facebook",
+  "stats.src.tiktok": "TikTok",
+  "stats.src.direct": "Прямой заход",
+  "stats.src.other": "Другой сайт"
  },
  "server": [
   "Нет действительного идентификатора (e-mail, телефон, имя + адрес).",

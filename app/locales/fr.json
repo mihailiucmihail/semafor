@@ -951,7 +951,17 @@
   "trial.endedBody": "Votre boutique est maintenant sur le plan Free : les commandes sont toujours vérifiées (50 par mois), mais le blocage au paiement, les relances et le pop-up sont désactivés. Choisissez un plan pour les réactiver — vos réglages sont conservés.",
   "trial.endedStats": "Pendant l'essai — {stats}.",
   "trial.badge": "gratuit · encore {n} jours",
-  "trial.afterTrial": "Après l'essai"
+  "trial.afterTrial": "Après l'essai",
+  "stats.src.meta_ads": "Publicité Meta",
+  "stats.src.google_ads": "Annonce Google",
+  "stats.src.google_shopping": "Google gratuit (produit)",
+  "stats.src.google": "Recherche Google",
+  "stats.src.email": "E-mail",
+  "stats.src.instagram": "Instagram",
+  "stats.src.facebook": "Facebook",
+  "stats.src.tiktok": "TikTok",
+  "stats.src.direct": "Direct",
+  "stats.src.other": "Autre site"
  },
  "server": [
   "Aucun identifiant valide (e-mail, téléphone, nom + adresse).",

@@ -153,3 +153,33 @@ export function tagOrderOrigin(admin: Admin, shopDomain: string, orderId: string
   };
   void run(0);
 }
+
+// ── Many orders at once (statistics list): channel + campaign, cached ──────────────────────────────
+const srcCache = new Map<string, { t: number; v: { channel: Channel; campaign: string | null } }>();
+/** Source of up to a few hundred orders (ids "gid://shopify/Order/…" or bare numbers), 100 per Admin call. Never throws. */
+export async function orderSources(admin: Admin, ids: string[]): Promise<Map<string, { channel: Channel; campaign: string | null }>> {
+  const out = new Map<string, { channel: Channel; campaign: string | null }>();
+  const gid = (x: string) => (x.startsWith("gid://") ? x : `gid://shopify/Order/${x}`);
+  const todo: string[] = [];
+  for (const raw of [...new Set(ids)].slice(0, 500)) {
+    const c = srcCache.get(gid(raw));
+    if (c && Date.now() - c.t < 30 * 60_000) out.set(raw, c.v); else todo.push(raw);
+  }
+  for (let i = 0; i < todo.length; i += 100) {
+    const part = todo.slice(i, i + 100);
+    try {
+      const d = await gql(admin, `query($ids:[ID!]!){ nodes(ids:$ids){ ... on Order { id customerJourneySummary{ ready firstVisit{ ${VISIT} } lastVisit{ ${VISIT} } } } } }`, { ids: part.map(gid) });
+      for (const n of (d?.nodes ?? []) as any[]) {
+        if (!n?.id) continue;
+        const s = orderSource(n.customerJourneySummary);
+        const v = { channel: s.channel, campaign: s.channel === "meta_ads" || s.channel === "google_ads" ? (s.campaign && !isMetaId(s.campaign) ? s.campaign : null) : null };
+        if (n.customerJourneySummary?.ready || s.channel !== "unknown") srcCache.set(n.id, { t: Date.now(), v });
+        const raw = part.find((x) => gid(x) === n.id);
+        if (raw) out.set(raw, v);
+      }
+    } catch (e: any) {
+      console.error("[semafor] orderSources", e?.message || e);
+    }
+  }
+  return out;
+}
