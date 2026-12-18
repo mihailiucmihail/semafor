@@ -7,7 +7,7 @@ export type Channel = 'meta_ads' | 'google_ads' | 'google_shopping' | 'email' | 
 export const CHANNEL_LABEL: Record<Channel, string> = {
   meta_ads: 'Реклама Meta',
   google_ads: 'Реклама Google',
-  google_shopping: 'Google Покупки (бесплатно)',
+  google_shopping: 'Google бесплатно (ссылка на товар)',
   email: 'E-mail рассылка',
   instagram: 'Instagram (без рекламы)',
   facebook: 'Facebook (без рекламы)',

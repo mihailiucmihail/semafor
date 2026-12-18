@@ -20,12 +20,12 @@ async function gql(admin: Admin, q: string, variables?: any) {
 
 export const SOURCE_TAG: Record<"ro" | "en", Record<Channel, string>> = {
   en: {
-    meta_ads: "Source: Meta ad", google_ads: "Source: Google ad", google_shopping: "Source: Google Shopping (free)", google: "Source: Google search",
+    meta_ads: "Source: Meta ad", google_ads: "Source: Google ad", google_shopping: "Source: Google (free, product)", google: "Source: Google search",
     email: "Source: e-mail", instagram: "Source: Instagram", facebook: "Source: Facebook", tiktok: "Source: TikTok",
     direct: "Source: direct", other: "Source: other site", unknown: "",
   },
   ro: {
-    meta_ads: "Sursă: reclamă Meta", google_ads: "Sursă: reclamă Google", google_shopping: "Sursă: Google Shopping (gratuit)", google: "Sursă: căutare Google",
+    meta_ads: "Sursă: reclamă Meta", google_ads: "Sursă: reclamă Google", google_shopping: "Sursă: Google (gratuit, produs)", google: "Sursă: căutare Google",
     email: "Sursă: e-mail", instagram: "Sursă: Instagram", facebook: "Sursă: Facebook", tiktok: "Sursă: TikTok",
     direct: "Sursă: direct", other: "Sursă: alt site", unknown: "",
   },
