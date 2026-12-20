@@ -70,13 +70,13 @@ export default function Billing() {
               <ul style={{ margin: 0, paddingLeft: 18 }}>{P.text.map((t) => <li key={t} className="small">{t}</li>)}</ul>
               <Form method="post" style={{ marginTop: "auto" }}>
                 <input type="hidden" name="plan" value={k} />
-                <button className="btn" disabled={busy || cur || q.owner || !d.on}>{cur ? "Planul tău" : q.paid && !q.owner ? `Treci la ${P.name}` : `Alege ${P.name}`}</button>
+                <button className="btn" disabled={busy || cur || !d.on}>{cur ? "Planul tău" : q.paid && !q.owner ? `Treci la ${P.name}` : `Alege ${P.name}`}</button>
               </Form>
             </div>
           );
         })}
       </div>
-      {!d.on && !q.owner && <p className="small mute">Plata online pornește în curând.</p>}
+      {!d.on && <p className="small mute">Plata online pornește în curând.</p>}
       <p className="small mute">Plata se face prin Stripe, cu cardul. Abonamentul se reînnoiește lunar; îl anulezi oricând, rămâne activ până la sfârșitul lunii plătite.</p>
     </>
   );
