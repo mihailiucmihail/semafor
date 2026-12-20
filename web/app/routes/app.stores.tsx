@@ -30,7 +30,7 @@ export async function action({ request }: ActionFunctionArgs) {
   if (intent === "add") {
     const q = await quota(a);
     if ((await db.store.count({ where: { accountId: a.id } })) >= q.stores)
-      return json({ error: q.plan === "pro" ? "Planul Pro include până la 5 magazine." : "Planul tău include un magazin. Pentru mai multe (până la 5), treci la Pro în pagina Abonament." }, { status: 400 });
+      return json({ error: q.stores === 0 ? "Perioada gratuită s-a încheiat. Activează un abonament în pagina Abonament." : q.stores >= 5 ? "Poți conecta până la 5 magazine." : "Planul Start include un magazin. Pentru mai multe (până la 5), treci la Pro în pagina Abonament." }, { status: 400 });
     const platform = String(f.get("platform")) as Platform;
     if (!PLATFORMS[platform]) return json({ error: "Alege platforma." }, { status: 400 });
     let url = String(f.get("url") || "").trim();
