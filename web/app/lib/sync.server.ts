@@ -1,6 +1,6 @@
 // Every 5 minutes: fetch new orders of every active store, score them, mark red / yellow ones in the shop, alert.
 import db from "./db.server";
-import { connectorFor } from "./connectors";
+import { connectorFor, scriptOnly } from "./connectors";
 import { scoreNormOrder } from "./check.server";
 import { settingsOf, REASON_RO } from "./settings";
 import { normEmail, normPhone } from "../../core/normalize";
@@ -10,7 +10,7 @@ const EVERY = 5 * 60e3;
 const FIRST_DAYS = 30;     // a new store: last 30 days are checked (for the statistics) but never marked
 const MAX_PER_RUN = 500;
 
-function verdictText(level: "red" | "yellow", r: { matched: any[]; networkShops: number; networkReasons: string[] }) {
+export function verdictText(level: "red" | "yellow", r: { matched: any[]; networkShops: number; networkReasons: string[] }) {
   const parts: string[] = [];
   if (r.matched.length) parts.push("Pe lista neagră: " + [...new Set(r.matched.map((m) => `${m.raw} (${REASON_RO[m.reason] ?? m.reason})`))].join("; "));
   if (r.networkShops) parts.push(`Raportat de ${r.networkShops} alte magazine din rețea` + (r.networkReasons.length ? ": " + r.networkReasons.map((x) => REASON_RO[x] ?? x).join(", ") : ""));
@@ -30,7 +30,7 @@ async function linkDevice(storeId: string, o: NormOrder) {
   return null;
 }
 
-async function alert(account: { email: string; settings: unknown }, store: { name: string }, o: NormOrder, level: string, text: string) {
+export async function alert(account: { email: string; settings: unknown }, store: { name: string }, o: NormOrder, level: string, text: string) {
   const s = settingsOf(account.settings);
   if (s.alertOn === "off" || (s.alertOn === "red" && level !== "red")) return;
   const key = process.env.RESEND_API_KEY; if (!key) return;
@@ -48,6 +48,7 @@ async function alert(account: { email: string; settings: unknown }, store: { nam
 export async function syncStore(storeId: string) {
   const store = await db.store.findUnique({ where: { id: storeId }, include: { account: true } });
   if (!store || !store.active) return { fetched: 0 };
+  if (scriptOnly(store)) return { fetched: 0 };      // no API key: orders come from the site script (script-order.server.ts)
   const con = connectorFor(store);
   const since = store.syncedUntil ?? new Date(Date.now() - FIRST_DAYS * 86400e3);
   let fetched = 0, flagged = 0;

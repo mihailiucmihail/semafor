@@ -1,5 +1,6 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import db from "~/lib/db.server";
+import { scriptOrder } from "~/lib/script-order.server";
 
 const EVENTS = new Set(["view", "product", "add_to_cart", "cart", "checkout", "contact", "order", "leave"]);
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
@@ -32,5 +33,6 @@ export async function action({ request }: ActionFunctionArgs) {
     ip: (request.headers.get("x-forwarded-for") || "").split(",")[0].trim().slice(0, 64) || null,
     ua: (request.headers.get("user-agent") || "").slice(0, 300) || null,
   } }).catch(() => {});
+  if (b.e === "order") await scriptOrder(s.id, String(b.d).slice(0, 64), b.x).catch((e) => console.error("[script-order]", e?.message));
   return ok();
 }

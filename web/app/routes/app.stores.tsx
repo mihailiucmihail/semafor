@@ -6,7 +6,7 @@ import db from "~/lib/db.server";
 import { requireAccount } from "~/lib/auth.server";
 import { encrypt, token } from "~/lib/secret.server";
 import { PLATFORMS, type Platform } from "~/lib/connectors/types";
-import { connectorFromInput } from "~/lib/connectors";
+import { connectorFromInput, scriptOnly } from "~/lib/connectors";
 import { syncStore } from "~/lib/sync.server";
 import { origin } from "~/lib/connectors/http";
 import { fmtDate } from "~/components";
@@ -15,7 +15,8 @@ export const meta: MetaFunction = () => [{ title: "Magazine — Semafor" }];
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const a = await requireAccount(request);
-  const stores = await db.store.findMany({ where: { accountId: a.id }, orderBy: { createdAt: "asc" }, select: { id: true, platform: true, name: true, url: true, trackKey: true, active: true, markOrders: true, lastSyncAt: true, lastError: true, createdAt: true, _count: { select: { checks: true, events: true } } } });
+  const rows = await db.store.findMany({ where: { accountId: a.id }, orderBy: { createdAt: "asc" }, select: { id: true, platform: true, name: true, url: true, creds: true, trackKey: true, active: true, markOrders: true, lastSyncAt: true, lastError: true, createdAt: true, _count: { select: { checks: true, events: true } } } });
+  const stores = rows.map(({ creds, ...r }) => ({ ...r, viaScript: scriptOnly({ creds }) }));
   const base = process.env.APP_URL || new URL(request.url).origin;
   return json({ stores, base });
 }
@@ -29,15 +30,19 @@ export async function action({ request }: ActionFunctionArgs) {
     const platform = String(f.get("platform")) as Platform;
     if (!PLATFORMS[platform]) return json({ error: "Alege platforma." }, { status: 400 });
     let url = String(f.get("url") || "").trim();
+    const viaScript = f.get("mode") === "script";
     const creds: Record<string, string> = {};
-    for (const fl of PLATFORMS[platform].fields) creds[fl.key] = String(f.get(fl.key) || "").trim();
+    if (!viaScript) for (const fl of PLATFORMS[platform].fields) creds[fl.key] = String(f.get(fl.key) || "").trim();
     if (platform === "shopify" && !url) url = "https://" + creds.domain;
     try { url = origin(url); } catch { return json({ error: "Adresa magazinului nu e validă." }, { status: 400 }); }
-    if (Object.values(creds).some((v) => !v)) return json({ error: "Completează toate câmpurile cheii API." }, { status: 400 });
+    if (!viaScript && Object.values(creds).some((v) => !v)) return json({ error: "Completează toate câmpurile cheii API." }, { status: 400 });
     let name = String(f.get("name") || "").trim();
-    try { const n = await connectorFromInput(platform, url, creds).test(); name ||= n; }
-    catch (e: any) { return json({ error: `Magazinul nu a răspuns cu aceste chei: ${String(e?.message || e).slice(0, 200)}` }, { status: 400 }); }
-    const s = await db.store.create({ data: { accountId: a.id, platform, name: name || new URL(url).host, url, creds: encrypt(creds), trackKey: token(16) } });
+    if (!viaScript) {
+      try { const n = await connectorFromInput(platform, url, creds).test(); name ||= n; }
+      catch (e: any) { return json({ error: `Magazinul nu a răspuns cu aceste chei: ${String(e?.message || e).slice(0, 200)}` }, { status: 400 }); }
+    }
+    const s = await db.store.create({ data: { accountId: a.id, platform, name: name || new URL(url).host, url, creds: encrypt(creds), trackKey: token(16), markOrders: !viaScript } });
+    if (viaScript) return json({ ok: `Magazinul ${s.name} e adăugat. Pune codul de mai jos pe site: comenzile se verifică pe pagina de mulțumire și primești e-mail la cele roșii și galbene.` });
     syncStore(s.id).catch(() => {});
     return json({ ok: `Magazinul ${s.name} e conectat. Verific comenzile din ultimele 30 de zile…` });
   }
@@ -53,10 +58,12 @@ export default function Stores() {
   const d = useActionData<typeof action>() as any;
   const busy = useNavigation().state !== "idle";
   const [p, setP] = useState<Platform>("gomag");
+  const [mode, setMode] = useState<"api" | "script">("script");
+  const noKey = p === "gomag" && mode === "script";
   const P = PLATFORMS[p];
   return (
     <>
-      <div className="head"><div><h1>Magazine</h1><div className="mute">Conectează magazinul cu o cheie API. Comenzile noi se verifică la fiecare 5 minute.</div></div></div>
+      <div className="head"><div><h1>Magazine</h1><div className="mute">Conectează magazinul cu o cheie API (comenzile se verifică la fiecare 5 minute) sau, pe Gomag fără API, doar cu codul de pe site.</div></div></div>
       {d?.error && <div className="err">{d.error}</div>}
       {d?.ok && <div className="ok">{d.ok}</div>}
       <div className="grid" style={{ gap: 14 }}>
@@ -69,20 +76,22 @@ export default function Stores() {
               </div>
               <Form method="post" className="row right">
                 <input type="hidden" name="id" value={s.id} />
-                <button className="btn ghost" name="intent" value="sync" disabled={busy}>Sincronizează acum</button>
+                {!s.viaScript && <button className="btn ghost" name="intent" value="sync" disabled={busy}>Sincronizează acum</button>}
                 <button className="btn ghost" name="intent" value="toggle" disabled={busy}>{s.active ? "Oprește" : "Pornește"}</button>
                 <button className="btn danger" name="intent" value="delete" disabled={busy} onClick={(e) => { if (!confirm("Deconectezi magazinul? Comenzile verificate și statistica lui se șterg.")) e.preventDefault(); }}>Deconectează</button>
               </Form>
             </div>
+            {s.viaScript ? <p className="small" style={{ marginTop: 10 }}>Fără cheie API: comenzile se verifică prin codul de pe site (pagina de mulțumire), iar la cele roșii și galbene primești e-mail. Nota pe comandă în magazin nu se poate scrie fără API.</p> :
             <Form method="post" className="row small" style={{ marginTop: 10 }}>
               <input type="hidden" name="id" value={s.id} />
               <span>Comenzile roșii și galbene primesc {PLATFORMS[s.platform as Platform]?.marks} în magazin: <b>{s.markOrders ? "da" : "nu"}</b></span>
               <button className="btn ghost" style={{ padding: "4px 10px", fontSize: 12 }} name="intent" value="mark">{s.markOrders ? "Oprește" : "Pornește"}</button>
-            </Form>
-            <details style={{ marginTop: 12 }}>
-              <summary>Codul pentru statistică (se pune o singură dată pe site)</summary>
-              <p className="small mute">Lipește-l în câmpul pentru cod propriu din header / footer ({s.platform === "gomag" ? "Gomag → Setări → Coduri externe → Header" : s.platform === "merchantpro" ? "MerchantPro → Setări → Coduri de urmărire → Head" : s.platform === "woocommerce" ? "WordPress → un plugin de tip «Insert Headers and Footers» → Header" : "Shopify → Magazin online → Teme → Editează codul → theme.liquid, înainte de </head>"}). Arată în «Statistică» fiecare vizitator: ce a văzut, ce a pus în coș, unde a plecat.</p>
-              <pre>{`<script async src="${base}/t.js?k=${s.trackKey}"></script>`}</pre>
+            </Form>}
+            <details style={{ marginTop: 12 }} open={s.viaScript && !s._count.events}>
+              <summary>{s.viaScript ? "Codul pentru site (obligatoriu: fără el nu se verifică nimic)" : "Codul pentru statistică (se pune o singură dată pe site)"}</summary>
+              <p className="small mute">Lipește-l în câmpul pentru cod propriu din header / footer ({s.platform === "gomag" ? "Gomag → Design → tema activă → Editor CSS/JS → Javascript Global" : s.platform === "merchantpro" ? "MerchantPro → Setări → Coduri de urmărire → Head" : s.platform === "woocommerce" ? "WordPress → un plugin de tip «Insert Headers and Footers» → Header" : "Shopify → Magazin online → Teme → Editează codul → theme.liquid, înainte de </head>"}). Arată în «Statistică» fiecare vizitator: ce a văzut, ce a pus în coș, unde a plecat.</p>
+              <pre>{s.platform === "gomag" ? `(function(){var s=document.createElement('script');s.async=1;s.src='${base}/t.js?k=${s.trackKey}';document.head.appendChild(s)})();` : `<script async src="${base}/t.js?k=${s.trackKey}"></script>`}</pre>
+              {s.platform === "gomag" && <p className="small mute">Câmpul Gomag primește doar JavaScript (fără &lt;script&gt;), de aceea codul e scris așa.</p>}
             </details>
           </div>
         ))}
@@ -96,13 +105,18 @@ export default function Stores() {
                   {Object.entries(PLATFORMS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                 </select></div>
               <div className="field"><label>Adresa magazinului</label><input name="url" placeholder="https://magazinul-meu.ro" required={p !== "shopify"} /></div>
-              {P.fields.map((fl) => (
+              {p === "gomag" && <div className="field"><label>Conectare</label>
+                <select name="mode" value={mode} onChange={(e) => setMode(e.target.value as "api" | "script")}>
+                  <option value="script">Fără cheie API — doar cod pe site (orice abonament Gomag)</option>
+                  <option value="api">Cu cheie API (abonament Elite sau Enterprise)</option>
+                </select><div className="help">API-ul Gomag există doar pe Elite și Enterprise.</div></div>}
+              {!noKey && P.fields.map((fl) => (
                 <div className="field" key={p + fl.key}><label>{fl.label}</label><input name={fl.key} type={fl.secret ? "password" : "text"} autoComplete="off" required />{fl.help && <div className="help">{fl.help}</div>}</div>
               ))}
               <div className="field"><label>Nume (opțional)</label><input name="name" placeholder="se ia din magazin" /></div>
             </div>
-            <button className="btn" disabled={busy}>{busy ? "Verific cheile…" : "Conectează"}</button>
-            <p className="small mute" style={{ marginBottom: 0 }}>Cheile se păstrează criptate. Semafor citește doar comenzile și scrie {P.marks} la comenzile roșii și galbene.</p>
+            <button className="btn" disabled={busy}>{busy ? "Verific…" : noKey ? "Adaugă magazinul" : "Conectează"}</button>
+            <p className="small mute" style={{ marginBottom: 0 }}>{noKey ? "Primești un cod de pus pe site. El citește e-mailul și telefonul din formularul de comandă și verifică clientul la plasarea comenzii." : <>Cheile se păstrează criptate. Semafor citește doar comenzile și scrie {P.marks} la comenzile roșii și galbene.</>}</p>
           </Form>
         </div>
       </div>

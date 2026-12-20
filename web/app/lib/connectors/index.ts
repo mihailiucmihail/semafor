@@ -23,3 +23,8 @@ export function connectorFromInput(platform: Platform, url: string, c: any): Con
     case "shopify": return shopify(url, c);
   }
 }
+
+/** A store connected without an API key (e.g. Gomag Basic / Advanced have no API): only the site script reports orders. */
+export function scriptOnly(store: { creds: string }): boolean {
+  try { return Object.keys(decrypt(store.creds) || {}).length === 0; } catch { return false; }
+}
