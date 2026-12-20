@@ -10,7 +10,17 @@ function product(){try{var s=D.querySelectorAll('script[type="application/ld+jso
 var path=L.pathname.toLowerCase();
 var kind=/order-received|multumim|thank|success|confirmare|finalizata|comanda-plasata/.test(path)?'order':/checkout|finalizare|comanda|onepage/.test(path)?'checkout':/\\/(cart|cos|cos-de-cumparaturi|basket)(\\/|$)/.test(path)?'cart':'view';
 var p=kind==='view'?product():null;
-if(kind==='order'){var once=function(){var c={};try{c=JSON.parse(sessionStorage.getItem('_smf_c')||'{}')}catch(e){}
+// purchase event of the shop's dataLayer (Gomag Tag Manager app, GA4 / UA ecommerce): order number + buyer data when the shop sends them
+var dl=0;function scan(o,c,dep){if(!o||typeof o!=='object'||dep>5)return;for(var k in o){var v=o[k],lk=k.toLowerCase();if(v&&typeof v==='object'){scan(v,c,dep+1);continue}if(v==null||v==='')continue;v=String(v);
+if(!c.orderNo&&/^(transaction_?id|order_?id|order_?number|id)$/.test(lk)&&dep<=2&&/\\d/.test(v))c.orderNo=v.slice(0,40);
+else if(!c.email&&/e?_?mail/.test(lk)&&/@/.test(v))c.email=v.slice(0,120);else if(!c.phone&&/phone|telefon/.test(lk)&&v.replace(/\\D/g,'').length>=9)c.phone=v.slice(0,30);
+else if(!c.first&&/first_?name|prenume/.test(lk))c.first=v.slice(0,60);else if(!c.last&&/last_?name|^nume$|surname/.test(lk))c.last=v.slice(0,60);
+else if(!c.address&&/^(street|address|address1|adresa)$/.test(lk))c.address=v.slice(0,150);else if(!c.city&&/^(city|oras|localitate)$/.test(lk))c.city=v.slice(0,60)}}
+function purchase(e){try{if(!e||typeof e!=='object')return;var ev=String(e.event||'');var ec=e.ecommerce||{};if(!/purchase|order|conversion|tranzactie/i.test(ev)&&!ec.purchase&&!ec.transaction_id&&!e.transactionId)return;
+var c={};try{c=JSON.parse(sessionStorage.getItem('_smf_c')||'{}')}catch(x){}scan(e,c,0);if(!c.orderNo&&e.transactionId)c.orderNo=String(e.transactionId).slice(0,40);
+var key='_smf_o_'+(c.orderNo||'x');if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');dl=1;send('order',c)}catch(x){}}
+try{var DL=window.dataLayer=window.dataLayer||[];for(var i=0;i<DL.length;i++)purchase(DL[i]);var op=DL.push;DL.push=function(){for(var j=0;j<arguments.length;j++)purchase(arguments[j]);return op.apply(DL,arguments)}}catch(e){}
+if(kind==='order'){var once=function(){if(dl)return;var c={};try{c=JSON.parse(sessionStorage.getItem('_smf_c')||'{}')}catch(e){}
 var q=new URLSearchParams(L.search),no=q.get('order')||q.get('order_id')||q.get('orderId')||q.get('id')||q.get('comanda')||null;
 if(!no){var m=(D.body&&D.body.innerText||'').match(/(?:comand[aă]|order)[^0-9\\n]{0,25}(?:nr\\.?|#|num[aă]r(?:ul)?|no\\.?|number)?\\s*[:#]?\\s*([A-Z]{0,4}-?\\d{3,12})/i);if(m)no=m[1]}
 c.orderNo=no?String(no).slice(0,40):null;send('order',c);try{sessionStorage.removeItem('_smf_c')}catch(e){}};
