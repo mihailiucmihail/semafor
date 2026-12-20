@@ -18,6 +18,7 @@ else if(!c.first&&/first_?name|prenume/.test(lk))c.first=v.slice(0,60);else if(!
 else if(!c.address&&/^(street|address|address1|adresa)$/.test(lk))c.address=v.slice(0,150);else if(!c.city&&/^(city|oras|localitate)$/.test(lk))c.city=v.slice(0,60)}}
 function purchase(e){try{if(!e||typeof e!=='object')return;var ev=String(e.event||'');var ec=e.ecommerce||{};if(!/purchase|order|conversion|tranzactie/i.test(ev)&&!ec.purchase&&!ec.transaction_id&&!e.transactionId)return;
 var c={};try{c=JSON.parse(sessionStorage.getItem('_smf_c')||'{}')}catch(x){}scan(e,c,0);if(!c.orderNo&&e.transactionId)c.orderNo=String(e.transactionId).slice(0,40);
+var tv=e.value!=null?e.value:(ec.value!=null?ec.value:(ec.purchase&&ec.purchase.actionField&&ec.purchase.actionField.revenue));if(tv!=null&&!isNaN(parseFloat(tv)))c.total=String(parseFloat(tv));var cu=e.currency||ec.currency||ec.currencyCode;if(cu)c.currency=String(cu).slice(0,5);
 var key='_smf_o_'+(c.orderNo||'x');if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');dl=1;
 // the shop may push the buyer (user_data, customer…) as its own entry, before or just after the purchase: wait, then read them all
 setTimeout(function(){try{var L=window.dataLayer||[];for(var i=0;i<L.length;i++){var o=L[i];if(o&&typeof o==='object'&&!o.ecommerce)scan(o,c,1)}}catch(x){}send('order',c)},1500)}catch(x){}}

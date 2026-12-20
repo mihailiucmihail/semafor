@@ -26,13 +26,16 @@ export async function scriptOrder(storeId: string, deviceId: string, data: any) 
   const orderId = no ? `site-${no}` : `site-${deviceId.slice(0, 16)}-${Math.floor(now.getTime() / 600e3)}`; // same visitor, same 10 min = one order
   const exists = await db.orderCheck.findUnique({ where: { storeId_orderId: { storeId, orderId } }, select: { id: true } });
   if (exists) return;
+  const t = parseFloat(String(d.total ?? ""));
+  const total = isFinite(t) && t >= 0 && t < 1e7 ? Math.round(t * 100) / 100 : null;
+  const currency = str(d.currency, 5)?.toUpperCase() ?? null;
   const o: NormOrder = {
-    id: orderId, name: no ? `#${no}` : "(din site)", createdAt: now, email, phone,
+    id: orderId, name: no ? `#${no}` : "(din site)", createdAt: now, email, phone, total, currency,
     shipping: { firstName: first, lastName: last, phone, address1: pick("address"), city: pick("city"), country: store.account.country || "RO" },
   };
   const r = await scoreNormOrder(store.account, o);
   await db.orderCheck.create({ data: {
-    accountId: store.accountId, storeId, orderId, orderName: o.name, orderedAt: now,
+    accountId: store.accountId, storeId, orderId, orderName: o.name, orderedAt: now, total, currency,
     customer: { name: [first, last].filter(Boolean).join(" "), email, phone, address: o.shipping?.address1, city: o.shipping?.city, country: o.shipping?.country, source: "site" },
     level: r.level, score: r.score, networkShops: r.networkShops, matched: r.matched, deviceId,
   } }).catch(() => null);

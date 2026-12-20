@@ -19,7 +19,7 @@ test("tracker sends the dataLayer purchase once, with order number and buyer", (
   const sent: any[] = [];
   const store = new Map<string, string>();
   const ss = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
-  const w: any = { dataLayer: [{ event: "purchase", ecommerce: { transaction_id: "1042", value: 99 } }] };
+  const w: any = { dataLayer: [{ event: "purchase", currency: "RON", value: 125, ecommerce: { transaction_id: "1042" } }] };
   const timers: Function[] = [];
   const doc: any = { title: "", referrer: "", readyState: "complete", body: { innerText: "" }, documentElement: { scrollHeight: 1 }, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, visibilityState: "visible" };
   const nav: any = { sendBeacon: (_u: string, b: any) => { sent.push(b); return true; } };
@@ -35,4 +35,6 @@ test("tracker sends the dataLayer purchase once, with order number and buyer", (
   assert.equal(orders[0].x.orderNo, "1042");
   assert.equal(orders[0].x.email, "ana@x.ro");
   assert.equal(orders[0].x.phone, "0722 123 456");
+  assert.equal(orders[0].x.total, "125");
+  assert.equal(orders[0].x.currency, "RON");
 });
