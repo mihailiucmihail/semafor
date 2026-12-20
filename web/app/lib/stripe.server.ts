@@ -54,8 +54,8 @@ export async function checkoutUrl(account: { id: string; email: string; stripeCu
     client_reference_id: account.id,
     ...(account.stripeCustomer ? { customer: account.stripeCustomer } : { customer_email: account.email }),
     line_items: { 0: { quantity: 1, price_data: { currency: "ron", unit_amount: P.lei * 100, recurring: { interval: "month" }, product_data: { name: `Semafor ${P.name}` } } } },
-    metadata: { account: account.id, plan },
-    subscription_data: { metadata: { account: account.id, plan } },
+    metadata: { purpose: "semafor", account: account.id, plan },
+    subscription_data: { metadata: { purpose: "semafor", account: account.id, plan } },
     allow_promotion_codes: true,
     billing_address_collection: "required",
     tax_id_collection: { enabled: true },
@@ -67,21 +67,24 @@ export async function checkoutUrl(account: { id: string; email: string; stripeCu
 
 /** Stripe's own page where the merchant changes the card, downloads invoices or cancels. */
 export async function portalUrl(customer: string) {
-  const body = { customer, return_url: `${APP()}/app/billing`, locale: "ro" };
-  try { return (await stripe("billing_portal/sessions", body)).url as string; }
-  catch (e: any) {
-    if (!/configuration/i.test(String(e?.message))) throw e;   // the account has no portal set up yet: make a default one
-    await stripe("billing_portal/configurations", {
+  // our own portal configuration, so the page doesn't show another product's settings on a shared Stripe account
+  let conf = (await db.kv.findUnique({ where: { key: "stripe_portal" } }))?.value;
+  if (!conf) {
+    const c = await stripe("billing_portal/configurations", {
       business_profile: { headline: "Semafor — abonament" },
-      features: { invoice_history: { enabled: true }, payment_method_update: { enabled: true }, subscription_cancel: { enabled: true, mode: "at_period_end" } },
+      features: { invoice_history: { enabled: true }, payment_method_update: { enabled: true }, customer_update: { enabled: true, allowed_updates: { 0: "email", 1: "address", 2: "tax_id" } }, subscription_cancel: { enabled: true, mode: "at_period_end" } },
+      metadata: { purpose: "semafor" },
     });
-    return (await stripe("billing_portal/sessions", body)).url as string;
+    conf = c.id as string;
+    await db.kv.create({ data: { key: "stripe_portal", value: conf } });
   }
+  return (await stripe("billing_portal/sessions", { customer, configuration: conf, return_url: `${APP()}/app/billing`, locale: "ro" })).url as string;
 }
 
 /** Copies a subscription's state onto the account. */
 async function applySub(sub: any) {
-  const accountId = sub?.metadata?.account;
+  if (sub?.metadata?.purpose !== "semafor") return;   // the Stripe account may also bill other products (e.g. ProfBird)
+  const accountId = sub.metadata.account;
   if (!accountId) return;
   const plan = sub.metadata.plan === "pro" ? "pro" : "start";
   const live = ["active", "trialing", "past_due"].includes(sub.status);
