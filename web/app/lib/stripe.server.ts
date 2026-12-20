@@ -62,6 +62,8 @@ export async function checkoutUrl(account: { id: string; email: string; stripeCu
     cancel_url: `${APP()}/app/billing`,
     // the Stripe account is shared with ProfBird: the payment page shows "Semafor", not the account's name
     branding_settings: { display_name: "Semafor", border_style: "rounded" },
+    // the ProfBird account has Stripe Managed Payments on by default; ProfBird turns it off per session, so do we
+    managed_payments: { enabled: false },
   };
   try { return (await stripe("checkout/sessions", params)).url as string; }
   catch (e: any) {
