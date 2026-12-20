@@ -5,12 +5,14 @@ import { scoreNormOrder } from "./check.server";
 import { alert, verdictText } from "./sync.server";
 import type { NormOrder } from "./connectors/types";
 import { scriptOnly } from "./connectors";
+import { quota, limitReached } from "./plan.server";
 
 const str = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
 
 export async function scriptOrder(storeId: string, deviceId: string, data: any) {
   const store = await db.store.findUnique({ where: { id: storeId }, include: { account: true } });
   if (!store || !store.active || !scriptOnly(store)) return;   // stores with an API key get their orders from the API
+  if ((await quota(store.account)).left <= 0) { await limitReached(store.account); return; }   // free orders used up
   const d = data && typeof data === "object" ? data : {};
   // fill gaps from what this visitor typed in the last 3 hours (other tabs / pages of the checkout)
   const since = new Date(Date.now() - 3 * 3600e3);
