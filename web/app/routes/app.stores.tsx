@@ -89,9 +89,14 @@ export default function Stores() {
             </Form>}
             <details style={{ marginTop: 12 }} open={s.viaScript && !s._count.events}>
               <summary>{s.viaScript ? "Codul pentru site (obligatoriu: fără el nu se verifică nimic)" : "Codul pentru statistică (se pune o singură dată pe site)"}</summary>
-              <p className="small mute">Lipește-l în câmpul pentru cod propriu din header / footer ({s.platform === "gomag" ? "Gomag → Design → tema activă → Editor CSS/JS → Javascript Global" : s.platform === "merchantpro" ? "MerchantPro → Setări → Coduri de urmărire → Head" : s.platform === "woocommerce" ? "WordPress → un plugin de tip «Insert Headers and Footers» → Header" : "Shopify → Magazin online → Teme → Editează codul → theme.liquid, înainte de </head>"}). Arată în «Statistică» fiecare vizitator: ce a văzut, ce a pus în coș, unde a plecat.</p>
-              <pre>{s.platform === "gomag" ? `(function(){var s=document.createElement('script');s.async=1;s.src='${base}/t.js?k=${s.trackKey}';document.head.appendChild(s)})();` : `<script async src="${base}/t.js?k=${s.trackKey}"></script>`}</pre>
-              {s.platform === "gomag" && <p className="small mute">Câmpul Gomag primește doar JavaScript (fără &lt;script&gt;), de aceea codul e scris așa.</p>}
+              {s.platform === "gomag" ? <ol className="small mute" style={{ paddingLeft: 18 }}>
+                <li>În Google Tag Manager (tagmanager.google.com) fă un container Web pentru magazin.</li>
+                <li>Tag nou → «Custom HTML» → lipește codul de mai jos → declanșator «All Pages» → Save → Submit → Publish.</li>
+                <li>În Gomag → Aplicații → «Tag Manager»: scrie codul containerului (GTM-…), pornește «Trimite datele clientilor», Salvează, Activează. Pe site apare în 1–2 minute.</li>
+              </ol> :
+              <p className="small mute">Lipește-l în câmpul pentru cod propriu din header / footer ({s.platform === "merchantpro" ? "MerchantPro → Setări → Coduri de urmărire → Head" : s.platform === "woocommerce" ? "WordPress → un plugin de tip «Insert Headers and Footers» → Header" : "Shopify → Magazin online → Teme → Editează codul → theme.liquid, înainte de </head>"}). Arată în «Statistică» fiecare vizitator: ce a văzut, ce a pus în coș, unde a plecat.</p>}
+              <pre>{`<script async src="${base}/t.js?k=${s.trackKey}"></script>`}</pre>
+              {s.platform === "gomag" && <p className="small mute">Prin Tag Manager codul merge pe orice abonament Gomag; comanda se citește din evenimentul de cumpărare al Gomag (numărul, e-mailul, telefonul).</p>}
             </details>
           </div>
         ))}
