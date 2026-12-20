@@ -38,3 +38,14 @@ test("tracker sends the dataLayer purchase once, with order number and buyer", (
   assert.equal(orders[0].x.total, "125");
   assert.equal(orders[0].x.currency, "RON");
 });
+
+test("web level: name + address alone is yellow; e-mail, phone or device keeps red", async () => {
+  const { webLevel } = await import("../app/lib/level.ts");
+  const th = { yellow: 1, red: 3 };
+  const none = { strongShops: 0, nameAddressShops: 0 };
+  assert.equal(webLevel({ level: "red", matches: [{ kind: "name_address" }] }, none, th), "yellow");
+  assert.equal(webLevel({ level: "red", matches: [{ kind: "name_address" }, { kind: "device" }] }, none, th), "red");
+  assert.equal(webLevel({ level: "red", matches: [{ kind: "phone" }] }, none, th), "red");
+  assert.equal(webLevel({ level: "green", matches: [] }, { strongShops: 0, nameAddressShops: 5 }, th), "yellow");
+  assert.equal(webLevel({ level: "green", matches: [] }, { strongShops: 3, nameAddressShops: 0 }, th), "red");
+});
