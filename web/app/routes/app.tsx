@@ -10,7 +10,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   startSync();
   const a = await requireAccount(request);
   const q = await quota(a);
-  return json({ email: a.email, name: a.name, plan: { owner: q.owner, paid: q.paid, monthly: q.monthly, used: q.used, out: q.left <= 0, limit: Number.isFinite(q.limit) ? q.limit : 0 } });
+  return json({ email: a.email, name: a.name, plan: { owner: q.owner, paid: q.paid, trial: q.trial, monthly: q.monthly, out: q.left <= 0, limit: Number.isFinite(q.limit) ? q.limit : 0, days: q.trialEnds ? Math.max(0, Math.ceil((+q.trialEnds - Date.now()) / 86400e3)) : 0 } });
 }
 const NAV: [string, string][] = [["/app", "Panou"], ["/app/orders", "Comenzi"], ["/app/blacklist", "Listă neagră"], ["/app/stats", "Statistică"], ["/app/network", "Rețea"], ["/app/stores", "Magazine"], ["/app/settings", "Setări"], ["/app/billing", "Abonament"]];
 export default function AppLayout() {
@@ -31,8 +31,8 @@ export default function AppLayout() {
             {d.plan.monthly
               ? <>Ai atins limita de {d.plan.limit} de comenzi pe lună. <Link to="/app/billing">Treci la Pro</Link> pentru comenzi nelimitate.</>
               : d.plan.out
-              ? <>Cele {d.plan.limit} de comenzi gratuite s-au terminat. Comenzile noi nu mai sunt verificate. <Link to="/app/billing">Activează abonamentul</Link></>
-              : <>Perioadă gratuită: {d.plan.used} din {d.plan.limit} comenzi verificate. <Link to="/app/billing">Planuri</Link></>}
+              ? <>Perioada gratuită s-a încheiat. Comenzile noi nu mai sunt verificate. <Link to="/app/billing">Activează abonamentul</Link></>
+              : <>Perioadă gratuită: {d.plan.days === 1 ? "încă o zi" : `încă ${d.plan.days} zile`}. <Link to="/app/billing">Planuri</Link></>}
           </div>
         )}
         <Outlet />
