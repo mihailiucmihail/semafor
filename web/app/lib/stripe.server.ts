@@ -5,7 +5,6 @@ import db from "./db.server";
 import { PLANS, type PlanKey } from "./plans";
 export { verify } from "./stripe-sig";
 
-const VERSION = "2024-06-20";   // fixed: subscription.current_period_end lives on the subscription in this version
 const APP = () => (process.env.APP_URL || "").replace(/\/$/, "");
 export const stripeOn = () => !!process.env.STRIPE_SECRET_KEY;
 
@@ -24,7 +23,7 @@ export async function stripe(path: string, body?: Record<string, unknown>, metho
   if (!key) throw new Error("Plata nu e încă pornită.");
   const r = await fetch(`https://api.stripe.com/v1/${path}`, {
     method,
-    headers: { Authorization: `Bearer ${key}`, "Stripe-Version": VERSION, ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
+    headers: { Authorization: `Bearer ${key}`, ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
     body: body ? form(body).toString() : undefined,
   });
   const j: any = await r.json().catch(() => ({}));
@@ -48,7 +47,7 @@ export async function webhookSecret(): Promise<string | null> {
 export async function checkoutUrl(account: { id: string; email: string; stripeCustomer: string | null }, plan: PlanKey) {
   await webhookSecret();
   const P = PLANS[plan];
-  const s = await stripe("checkout/sessions", {
+  const params: Record<string, unknown> = {
     mode: "subscription",
     locale: "ro",
     client_reference_id: account.id,
@@ -61,8 +60,15 @@ export async function checkoutUrl(account: { id: string; email: string; stripeCu
     tax_id_collection: { enabled: true },
     success_url: `${APP()}/app/billing?ok=1`,
     cancel_url: `${APP()}/app/billing`,
-  });
-  return s.url as string;
+    // the Stripe account is shared with ProfBird: the payment page shows "Semafor", not the account's name
+    branding_settings: { display_name: "Semafor", border_style: "rounded" },
+  };
+  try { return (await stripe("checkout/sessions", params)).url as string; }
+  catch (e: any) {
+    if (!/branding_settings/.test(String(e?.message))) throw e;   // an older API version: the page keeps the account's own name
+    delete params.branding_settings;
+    return (await stripe("checkout/sessions", params)).url as string;
+  }
 }
 
 /** Stripe's own page where the merchant changes the card, downloads invoices or cancels. */
