@@ -22,7 +22,8 @@ DATABASE_URL=postgresql://… SECRET=… npm run setup && npm run build && npm s
 npm test
 ```
 
-## Railway (new service in the Semafor project)
-- Source: this repo, **root directory = repo root**, config file `web/railway.json` (Dockerfile `web/Dockerfile`, watch `web/**`, `core/**`).
+## Railway (service `semafor-web` in the Semafor project)
+- Deploys from the branch **`deploy/semafor-web`** = `feat/standalone-web` + the root `railway.json` removed. Railway always applies a root `railway.json` (the Shopify app's, root `Dockerfile`) over the service settings, so it must not exist on the branch this service builds. Update it with `git checkout deploy/semafor-web && git merge feat/standalone-web && git push`. Never merge `deploy/semafor-web` into `main`: the Shopify app needs its `railway.json`.
+- Service settings: Dockerfile `/web/Dockerfile` (+ variable `RAILWAY_DOCKERFILE_PATH=web/Dockerfile`), watch `/web/**`, `/core/**`. `web/Dockerfile.dockerignore` replaces the root `.dockerignore` (which excludes `web/`).
 - New Postgres database for the service → `DATABASE_URL`.
 - Variables: `SECRET` (long random, never change: it hashes the lists and encrypts the API keys), `APP_URL` (public URL), optional `RESEND_API_KEY` + `MAIL_FROM` (alerts), `REGISTER=closed` + `ALLOW_EMAILS=a@b.ro,…` while testing.

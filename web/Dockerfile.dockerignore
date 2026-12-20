@@ -1,0 +1,14 @@
+# Used instead of the root .dockerignore when building web/Dockerfile (BuildKit).
+# The root one excludes web/ so the Shopify app image stays small.
+**/node_modules
+**/build
+.git
+.env*
+extensions
+drafts
+site
+site-src
+test
+app
+public
+prisma
