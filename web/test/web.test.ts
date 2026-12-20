@@ -49,3 +49,14 @@ test("web level: name + address alone is yellow; e-mail, phone or device keeps r
   assert.equal(webLevel({ level: "green", matches: [] }, { strongShops: 0, nameAddressShops: 5 }, th), "yellow");
   assert.equal(webLevel({ level: "green", matches: [] }, { strongShops: 3, nameAddressShops: 0 }, th), "red");
 });
+
+test("stripe webhook signature", async () => {
+  const crypto = await import("node:crypto");
+  const { verify } = await import("../app/lib/stripe-sig.ts");
+  const raw = '{"id":"evt_1"}', secret = "whsec_test", t = Math.floor(Date.now() / 1000);
+  const sig = crypto.createHmac("sha256", secret).update(`${t}.${raw}`).digest("hex");
+  assert.equal(verify(raw, `t=${t},v1=${sig}`, secret), true);
+  assert.equal(verify(raw + " ", `t=${t},v1=${sig}`, secret), false);
+  assert.equal(verify(raw, `t=${t - 3600},v1=${sig}`, secret), false);
+  assert.equal(verify(raw, null, secret), false);
+});

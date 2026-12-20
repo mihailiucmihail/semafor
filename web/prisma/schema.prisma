@@ -16,6 +16,9 @@ model Account {
   country    String   @default("RO")
   settings   Json     @default("{}")   // { thresholds, network: {share, yellow, red}, alertEmail }
   paidUntil  DateTime?                 // paid plan active until; null = free (first FREE_ORDERS orders)
+  plan       String?                   // start | pro (set by Stripe)
+  stripeCustomer String?
+  stripeSub  String?
   createdAt  DateTime @default(now())
   sessions   Session[]
   stores     Store[]
@@ -177,4 +180,10 @@ model AuditLog {
   payload   Json?
   at        DateTime @default(now())
   @@index([accountId, at])
+}
+
+/// Small key-value store for app-wide secrets made at run time (e.g. the Stripe webhook secret).
+model Kv {
+  key   String @id
+  value String
 }
