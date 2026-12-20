@@ -3,6 +3,7 @@ import { json } from "@remix-run/node";
 import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
 import { useState } from "react";
 import db from "~/lib/db.server";
+import { quota } from "~/lib/plan.server";
 import { requireAccount } from "~/lib/auth.server";
 import { encrypt, token } from "~/lib/secret.server";
 import { PLATFORMS, type Platform } from "~/lib/connectors/types";
@@ -27,6 +28,9 @@ export async function action({ request }: ActionFunctionArgs) {
   const intent = String(f.get("intent"));
   const own = async () => { const id = String(f.get("id")); const s = await db.store.findFirst({ where: { id, accountId: a.id } }); if (!s) throw new Response("not found", { status: 404 }); return s; };
   if (intent === "add") {
+    const q = await quota(a);
+    if ((await db.store.count({ where: { accountId: a.id } })) >= q.stores)
+      return json({ error: q.plan === "pro" ? "Planul Pro include până la 5 magazine." : "Planul tău include un magazin. Pentru mai multe (până la 5), treci la Pro în pagina Abonament." }, { status: 400 });
     const platform = String(f.get("platform")) as Platform;
     if (!PLATFORMS[platform]) return json({ error: "Alege platforma." }, { status: 400 });
     let url = String(f.get("url") || "").trim();

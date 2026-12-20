@@ -29,3 +29,7 @@ npm test
 - Gomag without API: the script goes through Google Tag Manager (Gomag app «Tag Manager», «Trimite datele clientilor» on); the order comes from the dataLayer `purchase` event and the buyer from the separate `user_data` entry. Gomag caches some pages (home, product) with an empty GTM id for a while; cart and checkout are live.
 - New Postgres database for the service → `DATABASE_URL`.
 - Variables: `SECRET` (long random, never change: it hashes the lists and encrypts the API keys), `APP_URL` (public URL), optional `RESEND_API_KEY` + `MAIL_FROM` (alerts), `REGISTER=closed` + `ALLOW_EMAILS=a@b.ro,…` while testing.
+
+## Plans and payment (20.12.2026)
+- First 50 orders free (one time), then Start 49 lei/month (1 000 orders a month, 1 store) or Pro 99 lei/month (unlimited, 5 stores): `app/lib/plans.ts`, `plan.server.ts`. Past the limit no new order is checked; `syncedUntil` stays, so the waiting orders are checked after payment. One e-mail when the limit is reached. Accounts in `ALLOW_EMAILS` / `UNLIMITED_EMAILS` are unlimited.
+- Stripe Checkout (subscription, RON) and the customer portal: `stripe.server.ts`, page `/app/billing`, webhook `/api/stripe`. Needs only `STRIPE_SECRET_KEY` in Railway (put by the owner); the webhook endpoint and its secret are created on first use and kept in `Kv` (`stripe_whsec`). Changing the Stripe account: delete that Kv row.
