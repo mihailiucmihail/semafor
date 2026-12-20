@@ -18,7 +18,9 @@ else if(!c.first&&/first_?name|prenume/.test(lk))c.first=v.slice(0,60);else if(!
 else if(!c.address&&/^(street|address|address1|adresa)$/.test(lk))c.address=v.slice(0,150);else if(!c.city&&/^(city|oras|localitate)$/.test(lk))c.city=v.slice(0,60)}}
 function purchase(e){try{if(!e||typeof e!=='object')return;var ev=String(e.event||'');var ec=e.ecommerce||{};if(!/purchase|order|conversion|tranzactie/i.test(ev)&&!ec.purchase&&!ec.transaction_id&&!e.transactionId)return;
 var c={};try{c=JSON.parse(sessionStorage.getItem('_smf_c')||'{}')}catch(x){}scan(e,c,0);if(!c.orderNo&&e.transactionId)c.orderNo=String(e.transactionId).slice(0,40);
-var key='_smf_o_'+(c.orderNo||'x');if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');dl=1;send('order',c)}catch(x){}}
+var key='_smf_o_'+(c.orderNo||'x');if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');dl=1;
+// the shop may push the buyer (user_data, customer…) as its own entry, before or just after the purchase: wait, then read them all
+setTimeout(function(){try{var L=window.dataLayer||[];for(var i=0;i<L.length;i++){var o=L[i];if(o&&typeof o==='object'&&!o.ecommerce)scan(o,c,1)}}catch(x){}send('order',c)},1500)}catch(x){}}
 try{var DL=window.dataLayer=window.dataLayer||[];for(var i=0;i<DL.length;i++)purchase(DL[i]);var op=DL.push;DL.push=function(){for(var j=0;j<arguments.length;j++)purchase(arguments[j]);return op.apply(DL,arguments)}}catch(e){}
 if(kind==='order'){var once=function(){if(dl)return;var c={};try{c=JSON.parse(sessionStorage.getItem('_smf_c')||'{}')}catch(e){}
 var q=new URLSearchParams(L.search),no=q.get('order')||q.get('order_id')||q.get('orderId')||q.get('id')||q.get('comanda')||null;
