@@ -19,14 +19,17 @@ test("tracker sends the dataLayer purchase once, with order number and buyer", (
   const sent: any[] = [];
   const store = new Map<string, string>();
   const ss = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
-  const w: any = { dataLayer: [{ event: "purchase", ecommerce: { transaction_id: "1042", value: 99 }, user_data: { email: "ana@x.ro", phone_number: "0722 123 456" } }] };
+  const w: any = { dataLayer: [{ event: "purchase", ecommerce: { transaction_id: "1042", value: 99 } }] };
+  const timers: Function[] = [];
   const doc: any = { title: "", referrer: "", readyState: "complete", body: { innerText: "" }, documentElement: { scrollHeight: 1 }, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, visibilityState: "visible" };
   const nav: any = { sendBeacon: (_u: string, b: any) => { sent.push(b); return true; } };
   class B { p: string[]; constructor(p: string[]) { this.p = p; } }
   const run = new Function("window", "document", "navigator", "location", "localStorage", "sessionStorage", "Blob", "addEventListener", "setTimeout", "scrollY", "innerHeight", "crypto",
     trackerJs("https://x/api/t", "k").replace("(function(){", "(function(){").replace(/\}\)\(\);$/, "})();"));
-  run(w, doc, nav, { href: "https://s.ro/", pathname: "/", search: "" }, ss, ss, B, () => {}, () => {}, 0, 1, {});
+  run(w, doc, nav, { href: "https://s.ro/", pathname: "/", search: "" }, ss, ss, B, () => {}, (f: Function) => timers.push(f), 0, 1, {});
+  w.dataLayer.push({ user_data: { email: "ana@x.ro", phone: "0722 123 456" } }); // Gomag pushes the buyer as its own entry
   w.dataLayer.push({ event: "purchase", ecommerce: { transaction_id: "1042" } }); // same order again → not resent
+  timers.forEach((f) => f());
   const orders = sent.map((b) => JSON.parse(b.p[0])).filter((x) => x.e === "order");
   assert.equal(orders.length, 1);
   assert.equal(orders[0].x.orderNo, "1042");
