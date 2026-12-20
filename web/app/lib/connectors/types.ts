@@ -37,7 +37,7 @@ export const PLATFORMS: Record<Platform, { label: string; fields: { key: string;
   merchantpro: {
     label: "MerchantPro",
     fields: [
-      { key: "apiKey", label: "API key", help: "MerchantPro → Setări → API → Adaugă cheie (drept de citire comenzi)" },
+      { key: "apiKey", label: "API key", help: "MerchantPro → Setări → API si webhook-uri → Adauga API Key; drepturi: comenzi — citire și scriere (pentru eticheta Semafor)" },
       { key: "apiSecret", label: "API secret", help: "Se afișează o singură dată, la crearea cheii", secret: true },
     ],
     marks: "etichetă pe comandă",
