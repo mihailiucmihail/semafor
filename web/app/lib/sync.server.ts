@@ -1,5 +1,6 @@
 // Every 5 minutes: fetch new orders of every active store, score them, mark red / yellow ones in the shop, alert.
 import db from "./db.server";
+import { quota, limitReached } from "./plan.server";
 import { connectorFor, scriptOnly } from "./connectors";
 import { scoreNormOrder } from "./check.server";
 import { settingsOf, REASON_RO } from "./settings";
@@ -52,6 +53,9 @@ export async function syncStore(storeId: string) {
   const con = connectorFor(store);
   const since = store.syncedUntil ?? new Date(Date.now() - FIRST_DAYS * 86400e3);
   let fetched = 0, flagged = 0;
+  const q = await quota(store.account);
+  if (q.left <= 0) { await limitReached(store.account); return { fetched: 0, limited: true }; }   // syncedUntil stays: after payment the waiting orders are checked
+  let left = q.left, limited = false;
   try {
     const orders = await con.fetchOrders(new Date(since.getTime() - 10 * 60e3), MAX_PER_RUN);
     let newest = since;
@@ -61,6 +65,8 @@ export async function syncStore(storeId: string) {
       if (o.createdAt > newest) newest = o.createdAt;
       const exists = await db.orderCheck.findUnique({ where: { storeId_orderId: { storeId: store.id, orderId: o.id } }, select: { id: true } });
       if (exists) continue;
+      if (left <= 0) { limited = true; break; }
+      left--;
       const r = await scoreNormOrder(store.account, o);
       const deviceId = await linkDevice(store.id, o).catch(() => null);
       const chk = await db.orderCheck.create({ data: {
@@ -79,7 +85,10 @@ export async function syncStore(storeId: string) {
       }
       if (fresh) await alert(store.account, store, o, r.level, text);
     }
-    await db.store.update({ where: { id: store.id }, data: { syncedUntil: newest > since ? newest : since, lastSyncAt: new Date(), lastError: null } });
+    if (limited) {   // stop where the free orders ran out; the rest waits for a paid plan
+      await db.store.update({ where: { id: store.id }, data: { lastSyncAt: new Date(), lastError: null } });
+      await limitReached(store.account);
+    } else await db.store.update({ where: { id: store.id }, data: { syncedUntil: newest > since ? newest : since, lastSyncAt: new Date(), lastError: null } });
   } catch (e: any) {
     await db.store.update({ where: { id: store.id }, data: { lastSyncAt: new Date(), lastError: String(e?.message || e).slice(0, 500) } });
     throw e;

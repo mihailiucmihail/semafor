@@ -15,6 +15,7 @@ model Account {
   passHash   String
   country    String   @default("RO")
   settings   Json     @default("{}")   // { thresholds, network: {share, yellow, red}, alertEmail }
+  paidUntil  DateTime?                 // paid plan active until; null = free (first FREE_ORDERS orders)
   createdAt  DateTime @default(now())
   sessions   Session[]
   stores     Store[]
