@@ -2,7 +2,8 @@
 import db from "./db.server";
 import { SECRET } from "./secret.server";
 import { hmacId } from "../../core/hash";
-import { extractIdentifiers, scoreOrder, combinedLevel, type OrderLike } from "../../core/score";
+import { extractIdentifiers, scoreOrder, type OrderLike } from "../../core/score";
+import { webLevel } from "./level";
 import type { IdKind } from "../../core/normalize";
 import { settingsOf } from "./settings";
 import { accountRef } from "./entries.server";
@@ -34,9 +35,16 @@ export async function scoreNormOrder(account: { id: string; country: string; set
     own: (k, n) => ownBy.get(key(k, n)) ?? [],
     network: (k, n) => { const x = netBy.get(key(k, n)); return x ? { kind: k, shops: x.refs.size, reasons: [...x.reasons] } : null; },
   });
+  let strongShops = 0, nameAddressShops = 0;
+  for (const id of ids) {
+    const x = netBy.get(key(id.kind, id.normalized)); if (!x) continue;
+    if (id.kind === "email" || id.kind === "phone") strongShops = Math.max(strongShops, x.refs.size);
+    else if (id.kind === "name_address") nameAddressShops = Math.max(nameAddressShops, x.refs.size);
+  }
+  const level = webLevel(res, { strongShops, nameAddressShops }, { yellow: s.network.yellow, red: s.network.red });
   const raw = new Map(ids.map((x) => [`${x.kind}:${x.normalized}`, x.raw]));
   return {
-    level: combinedLevel(res), score: res.score, networkShops: res.networkShops, networkReasons: res.networkReasons,
+    level, score: res.score, networkShops: res.networkShops, networkReasons: res.networkReasons,
     matched: res.matches.map((m) => ({ kind: m.kind, raw: raw.get(`${m.kind}:${m.normalized}`) ?? m.normalized, entryId: m.entryId, reason: m.reason })),
   };
 }
