@@ -11,7 +11,8 @@ export async function action({ request }: ActionFunctionArgs) {
   try { await handleEvent(ev); }
   catch (e) { console.error("[stripe]", e); return new Response("retry", { status: 500 }); }
   // a fresh payment: check the orders that waited
-  const acc = ev?.data?.object?.metadata?.account;
+  const md = ev?.data?.object?.metadata;
+  const acc = md?.purpose === "semafor" ? md.account : null;
   if (acc && ev.type === "checkout.session.completed") {
     const stores = await db.store.findMany({ where: { accountId: acc, active: true }, select: { id: true } });
     for (const s of stores) syncStore(s.id).catch(() => {});
