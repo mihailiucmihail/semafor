@@ -59,11 +59,12 @@ export default function Stores() {
   const busy = useNavigation().state !== "idle";
   const [p, setP] = useState<Platform>("gomag");
   const [mode, setMode] = useState<"api" | "script">("script");
-  const noKey = p === "gomag" && mode === "script";
+  const SCRIPT_OK = p === "gomag" || p === "merchantpro";   // platforms that can work with the site code alone
+  const noKey = SCRIPT_OK && mode === "script";
   const P = PLATFORMS[p];
   return (
     <>
-      <div className="head"><div><h1>Magazine</h1><div className="mute">Conectează magazinul cu o cheie API (comenzile se verifică la fiecare 5 minute) sau, pe Gomag fără API, doar cu codul de pe site.</div></div></div>
+      <div className="head"><div><h1>Magazine</h1><div className="mute">Conectează magazinul cu o cheie API (comenzile se verifică la fiecare 5 minute) sau, pe Gomag și MerchantPro fără API, doar cu codul de pe site.</div></div></div>
       {d?.error && <div className="err">{d.error}</div>}
       {d?.ok && <div className="ok">{d.ok}</div>}
       <div className="grid" style={{ gap: 14 }}>
@@ -89,14 +90,16 @@ export default function Stores() {
             </Form>}
             <details style={{ marginTop: 12 }} open={s.viaScript && !s._count.events}>
               <summary>{s.viaScript ? "Codul pentru site (obligatoriu: fără el nu se verifică nimic)" : "Codul pentru statistică (se pune o singură dată pe site)"}</summary>
-              {s.platform === "gomag" ? <ol className="small mute" style={{ paddingLeft: 18 }}>
+              {s.platform === "gomag" || (s.platform === "merchantpro" && s.viaScript) ? <ol className="small mute" style={{ paddingLeft: 18 }}>
                 <li>În Google Tag Manager (tagmanager.google.com) fă un container Web pentru magazin.</li>
                 <li>Tag nou → «Custom HTML» → lipește codul de mai jos → declanșator «All Pages» → Save → Submit → Publish.</li>
-                <li>În Gomag → Aplicații → «Tag Manager»: scrie codul containerului (GTM-…), pornește «Trimite datele clientilor», Salvează, Activează. Pe site apare în 1–2 minute.</li>
+                {s.platform === "gomag" ? <li>În Gomag → Aplicații → «Tag Manager»: scrie codul containerului (GTM-…), pornește «Trimite datele clientilor», Salvează, Activează. Pe site apare în 1–2 minute.</li>
+                  : <li>În MerchantPro pune containerul Google Tag Manager (GTM-…) pe site, din aplicația sau câmpul de cod al magazinului. Dacă tema are un câmp pentru cod propriu în &lt;head&gt;, codul de mai jos poate merge direct acolo, fără Tag Manager.</li>}
               </ol> :
-              <p className="small mute">Lipește-l în câmpul pentru cod propriu din header / footer ({s.platform === "merchantpro" ? "MerchantPro → Setări → Coduri de urmărire → Head" : s.platform === "woocommerce" ? "WordPress → un plugin de tip «Insert Headers and Footers» → Header" : "Shopify → Magazin online → Teme → Editează codul → theme.liquid, înainte de </head>"}). Arată în «Statistică» fiecare vizitator: ce a văzut, ce a pus în coș, unde a plecat.</p>}
+              <p className="small mute">Lipește-l în câmpul pentru cod propriu din header / footer ({s.platform === "merchantpro" ? "MerchantPro → câmpul de cod propriu al temei, în <head>, sau prin Google Tag Manager" : s.platform === "woocommerce" ? "WordPress → un plugin de tip «Insert Headers and Footers» → Header" : "Shopify → Magazin online → Teme → Editează codul → theme.liquid, înainte de </head>"}). Arată în «Statistică» fiecare vizitator: ce a văzut, ce a pus în coș, unde a plecat.</p>}
               <pre>{`<script async src="${base}/t.js?k=${s.trackKey}"></script>`}</pre>
               {s.platform === "gomag" && <p className="small mute">Prin Tag Manager codul merge pe orice abonament Gomag; comanda se citește din evenimentul de cumpărare al Gomag (numărul, e-mailul, telefonul).</p>}
+              {s.platform === "merchantpro" && s.viaScript && <p className="small mute">Comanda se citește pe pagina de mulțumire: din evenimentul de cumpărare al magazinului, dacă există, altfel din ce a scris clientul în formularul de comandă.</p>}
             </details>
           </div>
         ))}
@@ -110,11 +113,11 @@ export default function Stores() {
                   {Object.entries(PLATFORMS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                 </select></div>
               <div className="field"><label>Adresa magazinului</label><input name="url" placeholder="https://magazinul-meu.ro" required={p !== "shopify"} /></div>
-              {p === "gomag" && <div className="field"><label>Conectare</label>
+              {SCRIPT_OK && <div className="field"><label>Conectare</label>
                 <select name="mode" value={mode} onChange={(e) => setMode(e.target.value as "api" | "script")}>
-                  <option value="script">Fără cheie API — doar cod pe site (orice abonament Gomag)</option>
-                  <option value="api">Cu cheie API (abonament Elite sau Enterprise)</option>
-                </select><div className="help">API-ul Gomag există doar pe Elite și Enterprise.</div></div>}
+                  <option value="script">{p === "gomag" ? "Fără cheie API — doar cod pe site (orice abonament Gomag)" : "Fără cheie API — doar cod pe site"}</option>
+                  <option value="api">{p === "gomag" ? "Cu cheie API (abonament Elite sau Enterprise)" : "Cu cheie API (Setări → API si webhook-uri)"}</option>
+                </select><div className="help">{p === "gomag" ? "API-ul Gomag există doar pe Elite și Enterprise." : "Cheia API MerchantPro cere un abonament activ. Cu ea, comenzile roșii și galbene primesc o notă și în magazin."}</div></div>}
               {!noKey && P.fields.map((fl) => (
                 <div className="field" key={p + fl.key}><label>{fl.label}</label><input name={fl.key} type={fl.secret ? "password" : "text"} autoComplete="off" required />{fl.help && <div className="help">{fl.help}</div>}</div>
               ))}
