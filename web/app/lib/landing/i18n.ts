@@ -13,13 +13,15 @@ export const isLang = (s: string | undefined): s is Lang => !!s && (LANGS as rea
 type Row = { no: string; name: string; level: "green" | "yellow" | "red"; why: string; total: string };
 export interface T {
   title: string; desc: string;
-  nav: { how: string; features: string; pricing: string; faq: string; login: string; start: string };
+  nav: { how: string; features: string; pricing: string; faq: string; login: string; start: string; short: string; menu: string };
   hero: { h1: string; sub: string; cta: string; note: string };
-  demo: { title: string; sub: string; label: string; good: string; bad: string; email: string; pay: string; cod: string; card: string; place: string; green: string; red: string; quiet: string };
+  demo: { title: string; sub: string; badge: string; note: string; hidden: string; label: string; good: string; bad: string; email: string; pay: string; cod: string; card: string; place: string; green: string; red: string; quiet: string };
   stat?: { value: string; text: string; src: string; href: string };
   how: { title: string; steps: { t: string; d: string }[] };
   feat: { title: string; items: { t: string; d: string }[] };
   viz: { net: string; list: string[]; added: string; alert: string; path: string[] };
+  fp: { title: string; sub: string; label: string; ph: string; s1: string; s2: string; same: string; key: string; bad: string };
+  calc: { title: string; sub: string; orders: string; cod: string; ref: string; ship: string; cur: string; res: string; per: string; pay: string; payU: string; pro: string; fill: string; ex: string };
   orders: { title: string; sub: string; head: [string, string, string, string]; rows: Row[]; lv: { green: string; yellow: string; red: string } };
   trust: { title: string; items: string[] };
   plat: { title: string; text: string };
@@ -40,7 +42,9 @@ export const T: Record<Lang, T> = {
    "pricing": "Pricing",
    "faq": "Questions",
    "login": "Log in",
-   "start": "Start free"
+   "start": "Start free",
+   "short": "Start free",
+   "menu": "Menu"
   },
   "hero": {
    "h1": "Ship only to people who accept the parcel.",
@@ -59,9 +63,12 @@ export const T: Record<Lang, T> = {
    "place": "Place order",
    "green": "No reports. Cash on delivery stays.",
    "red": "Refused parcels in 3 stores. Cash on delivery is hidden; card payment stays.",
-   "quiet": "The buyer sees no warning.",
+   "quiet": "No public accusations: the buyer only sees card payment.",
    "title": "See it work",
-   "sub": "Pick a buyer. Semafor decides on the spot what they see at checkout."
+   "sub": "Pick a buyer. Semafor decides on the spot what they see at checkout.",
+   "badge": "Example",
+   "note": "Made-up addresses, for demonstration only.",
+   "hidden": "hidden for this buyer"
   },
   "stat": {
    "value": "85.6%",
@@ -157,9 +164,9 @@ export const T: Record<Lang, T> = {
    ]
   },
   "trust": {
-   "title": "Customer data stays private",
+   "title": "The network never sees your customers' data",
    "items": [
-    "Stores share only encrypted fingerprints, never names or numbers.",
+    "Stores share only irreversible fingerprints (hashes), never names, addresses or numbers.",
     "Each store has one vote per buyer.",
     "A name alone never blocks anyone.",
     "Leave the network whenever you want."
@@ -194,12 +201,16 @@ export const T: Record<Lang, T> = {
      "a": "No. On Gomag and MerchantPro one line of code on your site is enough, on any subscription. With an API key, Semafor also writes a tag or note on the order in your store."
     },
     {
+     "q": "What happens if Semafor doesn't respond?",
+     "a": "Checkout works as usual: cash on delivery stays available and the order goes through. At most it waits 3 seconds, once. Orders are checked automatically when Semafor is back."
+    },
+    {
      "q": "Does the buyer see that cash on delivery was removed?",
-     "a": "No warning is shown. Cash on delivery simply isn't offered to them, and card payment stays."
+     "a": "No message and no accusation is shown. Cash on delivery simply isn't offered, and card payment stays. We recommend mentioning order checks in your store's privacy policy."
     },
     {
      "q": "What is shared with other stores?",
-     "a": "Only encrypted fingerprints of the e-mail, phone, and name with address, plus the reason. Never readable personal data."
+     "a": "Only irreversible fingerprints (hashes) of the e-mail, phone, and name with address, plus the reason. Never readable personal data."
     },
     {
      "q": "Can a good customer be blocked by mistake?",
@@ -212,7 +223,7 @@ export const T: Record<Lang, T> = {
    ]
   },
   "end": {
-   "title": "Fewer refused parcels, from day one.",
+   "title": "Fewer refused parcels, from the first checked order.",
    "sub": "Connect your store in a few minutes. The first 14 days are free."
   },
   "foot": {
@@ -232,6 +243,33 @@ export const T: Record<Lang, T> = {
     "Added to cart",
     "Left the checkout"
    ]
+  },
+  "fp": {
+   "title": "What goes into the network",
+   "sub": "Type an e-mail or a phone number. Semafor brings it to one standard form and turns it into a fingerprint it can't be rebuilt from. Everything is calculated here in your browser; nothing is sent.",
+   "label": "E-mail or phone",
+   "ph": "John.Smith+promo@Gmail.com",
+   "s1": "One standard form",
+   "s2": "The fingerprint that goes into the network",
+   "same": "Try another spelling of the same address: the fingerprint stays the same.",
+   "key": "Here we use a demo key; the server uses a secret one.",
+   "bad": "Type a valid e-mail or phone number."
+  },
+  "calc": {
+   "title": "What refused parcels cost you",
+   "sub": "Enter your store's numbers. The calculation stays on this page.",
+   "orders": "Orders per month",
+   "cod": "Paid cash on delivery (%)",
+   "ref": "Refused, of cash-on-delivery orders (%)",
+   "ship": "Shipping both ways for one parcel",
+   "cur": "€",
+   "res": "Refused parcels cost you",
+   "per": "a month",
+   "pay": "Semafor Start pays for itself if it stops",
+   "payU": "refused parcels a month",
+   "pro": "Above 1,000 orders a month you need the Pro plan.",
+   "fill": "Fill in all four fields.",
+   "ex": "e.g."
   }
  },
  "ro": {
@@ -243,7 +281,9 @@ export const T: Record<Lang, T> = {
    "pricing": "Prețuri",
    "faq": "Întrebări",
    "login": "Intră în cont",
-   "start": "Începe gratuit"
+   "start": "Începe gratuit",
+   "short": "Începe",
+   "menu": "Meniu"
   },
   "hero": {
    "h1": "Trimite colete doar celor care le ridică.",
@@ -262,9 +302,12 @@ export const T: Record<Lang, T> = {
    "place": "Trimite comanda",
    "green": "Fără semnalări. Rambursul rămâne.",
    "red": "Colete refuzate în 3 magazine. Rambursul e ascuns, plata cu cardul rămâne.",
-   "quiet": "Clientul nu vede niciun avertisment.",
+   "quiet": "Fără acuzații publice: clientul vede doar plata cu cardul.",
    "title": "Vezi cum lucrează",
-   "sub": "Alege un client. Semafor hotărăște pe loc ce vede el la plată."
+   "sub": "Alege un client. Semafor hotărăște pe loc ce vede el la plată.",
+   "badge": "Exemplu",
+   "note": "Adrese fictive, doar pentru demonstrație.",
+   "hidden": "ascuns pentru acest client"
   },
   "stat": {
    "value": "≈ 51%",
@@ -360,9 +403,9 @@ export const T: Record<Lang, T> = {
    ]
   },
   "trust": {
-   "title": "Datele clienților rămân private",
+   "title": "Rețeaua nu vede datele clienților tăi",
    "items": [
-    "Magazinele împart doar amprente criptate, niciodată nume sau numere.",
+    "Magazinele împart doar amprente ireversibile (hash), niciodată nume, adrese sau numere.",
     "Fiecare magazin are un singur vot pe client.",
     "Numele singur nu blochează pe nimeni.",
     "Ieși din rețea oricând vrei."
@@ -397,12 +440,16 @@ export const T: Record<Lang, T> = {
      "a": "Nu. Pe Gomag și MerchantPro ajunge un rând de cod pe site, pe orice abonament. Cu cheie API, Semafor scrie și o etichetă sau o notă pe comandă în magazin."
     },
     {
+     "q": "Ce se întâmplă dacă Semafor nu răspunde?",
+     "a": "Checkout-ul merge normal: rambursul rămâne disponibil și comanda trece. Cel mult așteaptă 3 secunde, o singură dată. Comenzile se verifică automat când Semafor revine."
+    },
+    {
      "q": "Vede clientul că i s-a scos rambursul?",
-     "a": "Nu apare niciun avertisment. Pur și simplu nu i se oferă rambursul, iar plata cu cardul rămâne."
+     "a": "Nu apare niciun mesaj și nicio acuzație: pur și simplu nu i se oferă rambursul, iar plata cu cardul rămâne. Îți recomandăm să menționezi verificarea comenzilor în politica de confidențialitate a magazinului."
     },
     {
      "q": "Ce se trimite către alte magazine?",
-     "a": "Doar amprente criptate ale e-mailului, telefonului și numelui cu adresa, plus motivul. Niciodată date personale lizibile."
+     "a": "Doar amprente ireversibile (hash) ale e-mailului, telefonului și numelui cu adresa, plus motivul. Niciodată date personale lizibile."
     },
     {
      "q": "Poate fi blocat din greșeală un client bun?",
@@ -415,7 +462,7 @@ export const T: Record<Lang, T> = {
    ]
   },
   "end": {
-   "title": "Mai puține colete refuzate, din prima zi.",
+   "title": "Mai puține colete refuzate, de la prima comandă verificată.",
    "sub": "Conectezi magazinul în câteva minute. Primele 14 zile sunt gratuite."
   },
   "foot": {
@@ -435,6 +482,33 @@ export const T: Record<Lang, T> = {
     "A pus în coș",
     "A plecat de la plată"
    ]
+  },
+  "fp": {
+   "title": "Ce pleacă în rețea",
+   "sub": "Scrie un e-mail sau un telefon. Semafor îl aduce la aceeași formă și îl transformă într-o amprentă din care nu se poate reconstrui. Totul se calculează aici, în browser; nu trimitem nimic.",
+   "label": "E-mail sau telefon",
+   "ph": "Ion.Popescu+promo@Gmail.com",
+   "s1": "Aceeași formă",
+   "s2": "Amprenta care pleacă în rețea",
+   "same": "Încearcă și altă scriere a aceleiași adrese: amprenta rămâne aceeași.",
+   "key": "Aici folosim o cheie de demonstrație; pe server, o cheie secretă.",
+   "bad": "Scrie un e-mail sau un număr de telefon valid."
+  },
+  "calc": {
+   "title": "Cât te costă coletele refuzate",
+   "sub": "Pune cifrele magazinului tău. Calculul rămâne în pagină.",
+   "orders": "Comenzi pe lună",
+   "cod": "Plătite ramburs (%)",
+   "ref": "Refuzate din cele cu ramburs (%)",
+   "ship": "Transport dus-întors pentru un colet",
+   "cur": "lei",
+   "res": "Coletele refuzate te costă",
+   "per": "pe lună",
+   "pay": "Semafor Start se plătește singur dacă oprește",
+   "payU": "colete refuzate pe lună",
+   "pro": "Peste 1.000 de comenzi pe lună ai nevoie de planul Pro.",
+   "fill": "Completează toate cele patru câmpuri.",
+   "ex": "ex."
   }
  },
  "bg": {
@@ -446,7 +520,9 @@ export const T: Record<Lang, T> = {
    "pricing": "Цени",
    "faq": "Въпроси",
    "login": "Вход",
-   "start": "Започнете безплатно"
+   "start": "Започнете безплатно",
+   "short": "Старт",
+   "menu": "Меню"
   },
   "hero": {
    "h1": "Изпращайте пратки само на хора, които ги получават.",
@@ -465,9 +541,12 @@ export const T: Record<Lang, T> = {
    "place": "Поръчай",
    "green": "Няма сигнали. Наложеният платеж остава.",
    "red": "Отказани пратки в 3 магазина. Наложеният платеж е скрит, плащането с карта остава.",
-   "quiet": "Клиентът не вижда никакво предупреждение.",
+   "quiet": "Без публични обвинения: клиентът вижда само плащане с карта.",
    "title": "Вижте как работи",
-   "sub": "Изберете клиент. Semafor решава на момента какво вижда той при плащане."
+   "sub": "Изберете клиент. Semafor решава на момента какво вижда той при плащане.",
+   "badge": "Пример",
+   "note": "Измислени адреси, само за демонстрация.",
+   "hidden": "скрит за този клиент"
   },
   "stat": {
    "value": "80,3%",
@@ -563,9 +642,9 @@ export const T: Record<Lang, T> = {
    ]
   },
   "trust": {
-   "title": "Данните на клиентите остават лични",
+   "title": "Мрежата не вижда данните на вашите клиенти",
    "items": [
-    "Магазините споделят само криптирани отпечатъци, никога имена или номера.",
+    "Магазините споделят само необратими отпечатъци (хешове), никога имена, адреси или номера.",
     "Всеки магазин има един глас за клиент.",
     "Само името никога не блокира никого.",
     "Излизате от мрежата, когато пожелаете."
@@ -600,12 +679,16 @@ export const T: Record<Lang, T> = {
      "a": "Не. При Gomag и MerchantPro е достатъчен един ред код на сайта, с всеки абонамент. С API ключ Semafor записва и етикет или бележка върху поръчката в магазина."
     },
     {
+     "q": "Какво става, ако Semafor не отговаря?",
+     "a": "Поръчката работи нормално: наложеният платеж остава и поръчката минава. Чака най-много 3 секунди, само веднъж. Поръчките се проверяват автоматично, когато Semafor се върне."
+    },
+    {
      "q": "Вижда ли клиентът, че наложеният платеж е премахнат?",
-     "a": "Не се показва никакво предупреждение. Наложеният платеж просто не му се предлага, а плащането с карта остава."
+     "a": "Не се показва никакво съобщение или обвинение. Наложеният платеж просто не се предлага, а плащането с карта остава. Препоръчваме да споменете проверката на поръчките в политиката за поверителност на магазина."
     },
     {
      "q": "Какво се споделя с другите магазини?",
-     "a": "Само криптирани отпечатъци на имейла, телефона и името с адреса, заедно с причината. Никога четими лични данни."
+     "a": "Само необратими отпечатъци (хешове) на имейла, телефона и името с адреса, заедно с причината. Никога четими лични данни."
     },
     {
      "q": "Може ли добър клиент да бъде блокиран по грешка?",
@@ -618,7 +701,7 @@ export const T: Record<Lang, T> = {
    ]
   },
   "end": {
-   "title": "По-малко отказани пратки от първия ден.",
+   "title": "По-малко отказани пратки от първата проверена поръчка.",
    "sub": "Свързвате магазина за няколко минути. Първите 14 дни са безплатни."
   },
   "foot": {
@@ -638,6 +721,33 @@ export const T: Record<Lang, T> = {
     "Сложи в количката",
     "Напусна плащането"
    ]
+  },
+  "fp": {
+   "title": "Какво отива в мрежата",
+   "sub": "Въведете имейл или телефон. Semafor го привежда в една и съща форма и го превръща в отпечатък, от който не може да се възстанови. Всичко се изчислява тук, в браузъра; нищо не се изпраща.",
+   "label": "Имейл или телефон",
+   "ph": "Ivan.Petrov+promo@Gmail.com",
+   "s1": "Една и съща форма",
+   "s2": "Отпечатъкът, който отива в мрежата",
+   "same": "Опитайте друго изписване на същия адрес: отпечатъкът остава същият.",
+   "key": "Тук използваме демонстрационен ключ; на сървъра — таен ключ.",
+   "bad": "Въведете валиден имейл или телефон."
+  },
+  "calc": {
+   "title": "Колко ви струват отказаните пратки",
+   "sub": "Въведете числата на вашия магазин. Изчислението остава на страницата.",
+   "orders": "Поръчки на месец",
+   "cod": "С наложен платеж (%)",
+   "ref": "Отказани от тези с наложен платеж (%)",
+   "ship": "Доставка в двете посоки за една пратка",
+   "cur": "€",
+   "res": "Отказаните пратки ви струват",
+   "per": "на месец",
+   "pay": "Semafor Start се изплаща сам, ако спре",
+   "payU": "отказани пратки на месец",
+   "pro": "Над 1000 поръчки на месец ви трябва планът Pro.",
+   "fill": "Попълнете и четирите полета.",
+   "ex": "напр."
   }
  },
  "el": {
@@ -649,7 +759,9 @@ export const T: Record<Lang, T> = {
    "pricing": "Τιμές",
    "faq": "Ερωτήσεις",
    "login": "Σύνδεση",
-   "start": "Δωρεάν δοκιμή"
+   "start": "Δωρεάν δοκιμή",
+   "short": "Δοκιμή",
+   "menu": "Μενού"
   },
   "hero": {
    "h1": "Στείλτε δέματα μόνο σε όσους τα παραλαμβάνουν.",
@@ -668,9 +780,12 @@ export const T: Record<Lang, T> = {
    "place": "Ολοκλήρωση παραγγελίας",
    "green": "Καμία αναφορά. Η αντικαταβολή μένει.",
    "red": "Αρνήθηκε δέματα σε 3 καταστήματα. Η αντικαταβολή κρύβεται, η πληρωμή με κάρτα μένει.",
-   "quiet": "Ο πελάτης δεν βλέπει καμία προειδοποίηση.",
+   "quiet": "Χωρίς δημόσιες κατηγορίες: ο πελάτης βλέπει μόνο πληρωμή με κάρτα.",
    "title": "Δείτε το να λειτουργεί",
-   "sub": "Διαλέξτε πελάτη. Το Semafor αποφασίζει αμέσως τι βλέπει στην πληρωμή."
+   "sub": "Διαλέξτε πελάτη. Το Semafor αποφασίζει αμέσως τι βλέπει στην πληρωμή.",
+   "badge": "Παράδειγμα",
+   "note": "Φανταστικές διευθύνσεις, μόνο για επίδειξη.",
+   "hidden": "κρυφή για αυτόν τον πελάτη"
   },
   "stat": {
    "value": "85,6%",
@@ -766,9 +881,9 @@ export const T: Record<Lang, T> = {
    ]
   },
   "trust": {
-   "title": "Τα δεδομένα των πελατών μένουν ιδιωτικά",
+   "title": "Το δίκτυο δεν βλέπει τα δεδομένα των πελατών σας",
    "items": [
-    "Τα καταστήματα μοιράζονται μόνο κρυπτογραφημένα αποτυπώματα, ποτέ ονόματα ή αριθμούς.",
+    "Τα καταστήματα μοιράζονται μόνο μη αναστρέψιμα αποτυπώματα (hash), ποτέ ονόματα, διευθύνσεις ή αριθμούς.",
     "Κάθε κατάστημα έχει μία ψήφο ανά πελάτη.",
     "Το όνομα μόνο του δεν μπλοκάρει κανέναν.",
     "Βγαίνετε από το δίκτυο όποτε θέλετε."
@@ -803,12 +918,16 @@ export const T: Record<Lang, T> = {
      "a": "Όχι. Σε Gomag και MerchantPro αρκεί μία γραμμή κώδικα στο site, με οποιαδήποτε συνδρομή. Με κλειδί API, το Semafor γράφει επίσης ετικέτα ή σημείωση στην παραγγελία μέσα στο κατάστημα."
     },
     {
+     "q": "Τι γίνεται αν το Semafor δεν απαντά;",
+     "a": "Η ολοκλήρωση παραγγελίας λειτουργεί κανονικά: η αντικαταβολή μένει διαθέσιμη και η παραγγελία περνά. Περιμένει το πολύ 3 δευτερόλεπτα, μία φορά. Οι παραγγελίες ελέγχονται αυτόματα όταν το Semafor επανέλθει."
+    },
+    {
      "q": "Βλέπει ο πελάτης ότι αφαιρέθηκε η αντικαταβολή;",
-     "a": "Δεν εμφανίζεται καμία προειδοποίηση. Απλώς δεν του προσφέρεται η αντικαταβολή και η πληρωμή με κάρτα μένει."
+     "a": "Δεν εμφανίζεται κανένα μήνυμα ούτε κατηγορία. Απλώς δεν του προσφέρεται η αντικαταβολή και η πληρωμή με κάρτα μένει. Σας προτείνουμε να αναφέρετε τον έλεγχο παραγγελιών στην πολιτική απορρήτου του καταστήματος."
     },
     {
      "q": "Τι μοιράζεται με άλλα καταστήματα;",
-     "a": "Μόνο κρυπτογραφημένα αποτυπώματα του email, του τηλεφώνου και του ονόματος με διεύθυνση, μαζί με τον λόγο. Ποτέ αναγνώσιμα προσωπικά δεδομένα."
+     "a": "Μόνο μη αναστρέψιμα αποτυπώματα (hash) του email, του τηλεφώνου και του ονόματος με διεύθυνση, μαζί με τον λόγο. Ποτέ αναγνώσιμα προσωπικά δεδομένα."
     },
     {
      "q": "Μπορεί ένας καλός πελάτης να μπλοκαριστεί κατά λάθος;",
@@ -821,7 +940,7 @@ export const T: Record<Lang, T> = {
    ]
   },
   "end": {
-   "title": "Λιγότερα δέματα που επιστρέφουν, από την πρώτη μέρα.",
+   "title": "Λιγότερα δέματα που επιστρέφουν, από την πρώτη ελεγμένη παραγγελία.",
    "sub": "Συνδέετε το κατάστημα σε λίγα λεπτά. Οι πρώτες 14 ημέρες είναι δωρεάν."
   },
   "foot": {
@@ -841,6 +960,33 @@ export const T: Record<Lang, T> = {
     "Πρόσθεσε στο καλάθι",
     "Έφυγε από την πληρωμή"
    ]
+  },
+  "fp": {
+   "title": "Τι πηγαίνει στο δίκτυο",
+   "sub": "Γράψτε ένα email ή ένα τηλέφωνο. Το Semafor το φέρνει σε ενιαία μορφή και το μετατρέπει σε αποτύπωμα από το οποίο δεν μπορεί να ανακατασκευαστεί. Όλα υπολογίζονται εδώ, στον browser· δεν στέλνουμε τίποτα.",
+   "label": "Email ή τηλέφωνο",
+   "ph": "Giorgos.Nikolaou+promo@Gmail.com",
+   "s1": "Ενιαία μορφή",
+   "s2": "Το αποτύπωμα που πηγαίνει στο δίκτυο",
+   "same": "Δοκιμάστε άλλη γραφή της ίδιας διεύθυνσης: το αποτύπωμα μένει το ίδιο.",
+   "key": "Εδώ χρησιμοποιούμε κλειδί επίδειξης· στον server, μυστικό κλειδί.",
+   "bad": "Γράψτε ένα έγκυρο email ή τηλέφωνο."
+  },
+  "calc": {
+   "title": "Πόσο σας κοστίζουν τα δέματα που επιστρέφουν",
+   "sub": "Βάλτε τα νούμερα του καταστήματός σας. Ο υπολογισμός μένει στη σελίδα.",
+   "orders": "Παραγγελίες τον μήνα",
+   "cod": "Με αντικαταβολή (%)",
+   "ref": "Επιστροφές από αυτές με αντικαταβολή (%)",
+   "ship": "Μεταφορικά πήγαινε-έλα για ένα δέμα",
+   "cur": "€",
+   "res": "Τα δέματα που επιστρέφουν σας κοστίζουν",
+   "per": "τον μήνα",
+   "pay": "Το Semafor Start αποσβένεται αν σταματήσει",
+   "payU": "δέματα που επιστρέφουν τον μήνα",
+   "pro": "Πάνω από 1.000 παραγγελίες τον μήνα χρειάζεστε το πακέτο Pro.",
+   "fill": "Συμπληρώστε και τα τέσσερα πεδία.",
+   "ex": "π.χ."
   }
  },
  "hu": {
@@ -852,7 +998,9 @@ export const T: Record<Lang, T> = {
    "pricing": "Árak",
    "faq": "Kérdések",
    "login": "Belépés",
-   "start": "Ingyenes kezdés"
+   "start": "Ingyenes kezdés",
+   "short": "Kezdés",
+   "menu": "Menü"
   },
   "hero": {
    "h1": "Csak annak küldj csomagot, aki át is veszi.",
@@ -871,9 +1019,12 @@ export const T: Record<Lang, T> = {
    "place": "Megrendelem",
    "green": "Nincs jelzés. Az utánvét marad.",
    "red": "3 áruházban nem vette át a csomagot. Az utánvét rejtve, a kártyás fizetés marad.",
-   "quiet": "A vásárló nem lát semmilyen figyelmeztetést.",
+   "quiet": "Nyilvános vádaskodás nélkül: a vásárló csak kártyás fizetést lát.",
    "title": "Nézd meg működés közben",
-   "sub": "Válassz vásárlót. A Semafor azonnal eldönti, mit lát a fizetésnél."
+   "sub": "Válassz vásárlót. A Semafor azonnal eldönti, mit lát a fizetésnél.",
+   "badge": "Példa",
+   "note": "Kitalált címek, csak bemutatáshoz.",
+   "hidden": "rejtve ennél a vásárlónál"
   },
   "how": {
    "title": "Három lépésben indulsz",
@@ -963,9 +1114,9 @@ export const T: Record<Lang, T> = {
    ]
   },
   "trust": {
-   "title": "A vásárlók adatai privátak maradnak",
+   "title": "A hálózat nem látja a vásárlóid adatait",
    "items": [
-    "Az áruházak csak titkosított ujjlenyomatokat osztanak meg, soha neveket vagy számokat.",
+    "Az áruházak csak visszafejthetetlen ujjlenyomatokat (hash) osztanak meg, soha neveket, címeket vagy számokat.",
     "Minden áruháznak egy szavazata van vásárlónként.",
     "A név önmagában senkit sem tilt le.",
     "Bármikor kiléphetsz a hálózatból."
@@ -1000,12 +1151,16 @@ export const T: Record<Lang, T> = {
      "a": "Nem. Gomag és MerchantPro esetén elég egy kódsor az oldalon, bármely előfizetéssel. API-kulccsal a Semafor címkét vagy megjegyzést is ír a rendelésre az áruházban."
     },
     {
+     "q": "Mi történik, ha a Semafor nem válaszol?",
+     "a": "A pénztár a megszokott módon működik: az utánvét elérhető marad, és a rendelés átmegy. Legfeljebb 3 másodpercet vár, egyszer. A rendeléseket automatikusan ellenőrizzük, amikor a Semafor újra elérhető."
+    },
+    {
      "q": "Látja a vásárló, hogy eltűnt az utánvét?",
-     "a": "Nem jelenik meg figyelmeztetés. Egyszerűen nem kínáljuk fel neki az utánvétet, a kártyás fizetés megmarad."
+     "a": "Nem jelenik meg semmilyen üzenet vagy vád. Egyszerűen nem kínáljuk fel az utánvétet, a kártyás fizetés megmarad. Javasoljuk, hogy a rendelések ellenőrzését említsd meg az áruház adatkezelési tájékoztatójában."
     },
     {
      "q": "Mit osztunk meg más áruházakkal?",
-     "a": "Csak az e-mail, a telefonszám, valamint a név és cím titkosított ujjlenyomatát és az okot. Soha nem olvasható személyes adatot."
+     "a": "Csak az e-mail, a telefonszám, valamint a név és cím visszafejthetetlen ujjlenyomatát (hash) és az okot. Soha nem olvasható személyes adatot."
     },
     {
      "q": "Letiltható tévedésből egy jó vásárló?",
@@ -1018,7 +1173,7 @@ export const T: Record<Lang, T> = {
    ]
   },
   "end": {
-   "title": "Kevesebb visszautasított csomag, már az első naptól.",
+   "title": "Kevesebb visszautasított csomag, már az első ellenőrzött rendeléstől.",
    "sub": "Az áruházat pár perc alatt összekötöd. Az első 14 nap ingyenes."
   },
   "foot": {
@@ -1038,6 +1193,33 @@ export const T: Record<Lang, T> = {
     "Kosárba tette",
     "Elhagyta a pénztárat"
    ]
+  },
+  "fp": {
+   "title": "Mi kerül a hálózatba",
+   "sub": "Írj be egy e-mailt vagy telefonszámot. A Semafor egységes formára hozza, és olyan ujjlenyomattá alakítja, amelyből nem állítható vissza. Minden itt, a böngészőben számolódik; semmit nem küldünk el.",
+   "label": "E-mail vagy telefon",
+   "ph": "Kovacs.Anna+promo@Gmail.com",
+   "s1": "Egységes forma",
+   "s2": "A hálózatba kerülő ujjlenyomat",
+   "same": "Próbáld ki ugyanazt a címet másképp írva: az ujjlenyomat ugyanaz marad.",
+   "key": "Itt bemutató kulcsot használunk; a szerveren titkos kulcsot.",
+   "bad": "Írj be érvényes e-mailt vagy telefonszámot."
+  },
+  "calc": {
+   "title": "Mennyibe kerülnek az át nem vett csomagok",
+   "sub": "Add meg az áruházad számait. A számítás az oldalon marad.",
+   "orders": "Rendelés havonta",
+   "cod": "Utánvéttel fizetett (%)",
+   "ref": "Át nem vett az utánvétesekből (%)",
+   "ship": "Szállítás oda-vissza egy csomagra",
+   "cur": "€",
+   "res": "Az át nem vett csomagok költsége",
+   "per": "havonta",
+   "pay": "A Semafor Start megtérül, ha megállít",
+   "payU": "át nem vett csomagot havonta",
+   "pro": "Havi 1000 rendelés felett a Pro csomag kell.",
+   "fill": "Töltsd ki mind a négy mezőt.",
+   "ex": "pl."
   }
  },
  "cs": {
@@ -1049,7 +1231,9 @@ export const T: Record<Lang, T> = {
    "pricing": "Ceník",
    "faq": "Otázky",
    "login": "Přihlásit",
-   "start": "Začít zdarma"
+   "start": "Začít zdarma",
+   "short": "Začít",
+   "menu": "Menu"
   },
   "hero": {
    "h1": "Posílejte zásilky jen těm, kdo si je vyzvednou.",
@@ -1068,9 +1252,12 @@ export const T: Record<Lang, T> = {
    "place": "Odeslat objednávku",
    "green": "Žádná hlášení. Dobírka zůstává.",
    "red": "Nevyzvednuté zásilky ve 3 e-shopech. Dobírka je skrytá, platba kartou zůstává.",
-   "quiet": "Zákazník nevidí žádné upozornění.",
+   "quiet": "Bez veřejného obviňování: zákazník vidí jen platbu kartou.",
    "title": "Podívejte se, jak to funguje",
-   "sub": "Vyberte zákazníka. Semafor hned rozhodne, co uvidí u platby."
+   "sub": "Vyberte zákazníka. Semafor hned rozhodne, co uvidí u platby.",
+   "badge": "Příklad",
+   "note": "Smyšlené adresy, jen pro ukázku.",
+   "hidden": "skryto pro tohoto zákazníka"
   },
   "how": {
    "title": "Začnete ve třech krocích",
@@ -1160,9 +1347,9 @@ export const T: Record<Lang, T> = {
    ]
   },
   "trust": {
-   "title": "Údaje zákazníků zůstávají soukromé",
+   "title": "Síť nevidí údaje vašich zákazníků",
    "items": [
-    "E-shopy sdílejí jen šifrované otisky, nikdy jména ani čísla.",
+    "E-shopy sdílejí jen nevratné otisky (hash), nikdy jména, adresy ani čísla.",
     "Každý e-shop má u zákazníka jeden hlas.",
     "Samotné jméno nikoho nezablokuje.",
     "Ze sítě můžete kdykoli odejít."
@@ -1197,12 +1384,16 @@ export const T: Record<Lang, T> = {
      "a": "Ne. U Gomag a MerchantPro stačí jeden řádek kódu na webu, s jakýmkoli předplatným. S API klíčem Semafor navíc zapíše štítek nebo poznámku k objednávce v e-shopu."
     },
     {
+     "q": "Co když Semafor neodpovídá?",
+     "a": "Pokladna funguje normálně: dobírka zůstává dostupná a objednávka projde. Nanejvýš počká 3 sekundy, jednou. Objednávky se zkontrolují automaticky, až bude Semafor zase dostupný."
+    },
+    {
      "q": "Vidí zákazník, že mu dobírka zmizela?",
-     "a": "Nezobrazí se žádné upozornění. Dobírka mu prostě není nabídnuta a platba kartou zůstává."
+     "a": "Nezobrazí se žádná zpráva ani obvinění. Dobírka mu prostě není nabídnuta a platba kartou zůstává. Doporučujeme zmínit kontrolu objednávek v zásadách ochrany osobních údajů e-shopu."
     },
     {
      "q": "Co se sdílí s ostatními e-shopy?",
-     "a": "Jen šifrované otisky e-mailu, telefonu a jména s adresou a důvod. Nikdy čitelné osobní údaje."
+     "a": "Jen nevratné otisky (hash) e-mailu, telefonu a jména s adresou a důvod. Nikdy čitelné osobní údaje."
     },
     {
      "q": "Může být omylem zablokován dobrý zákazník?",
@@ -1215,7 +1406,7 @@ export const T: Record<Lang, T> = {
    ]
   },
   "end": {
-   "title": "Méně nevyzvednutých zásilek hned od prvního dne.",
+   "title": "Méně nevyzvednutých zásilek od první zkontrolované objednávky.",
    "sub": "E-shop propojíte za pár minut. Prvních 14 dní je zdarma."
   },
   "foot": {
@@ -1235,6 +1426,33 @@ export const T: Record<Lang, T> = {
     "Vložil do košíku",
     "Odešel z pokladny"
    ]
+  },
+  "fp": {
+   "title": "Co odchází do sítě",
+   "sub": "Napište e-mail nebo telefon. Semafor ho převede do jednotné podoby a udělá z něj otisk, ze kterého ho nelze zpětně získat. Vše se počítá tady v prohlížeči; nic neodesíláme.",
+   "label": "E-mail nebo telefon",
+   "ph": "Jana.Novakova+promo@Gmail.com",
+   "s1": "Jednotná podoba",
+   "s2": "Otisk, který odchází do sítě",
+   "same": "Zkuste jiný zápis stejné adresy: otisk zůstane stejný.",
+   "key": "Tady používáme ukázkový klíč; na serveru tajný klíč.",
+   "bad": "Napište platný e-mail nebo telefon."
+  },
+  "calc": {
+   "title": "Kolik vás stojí nevyzvednuté zásilky",
+   "sub": "Zadejte čísla svého e-shopu. Výpočet zůstává na stránce.",
+   "orders": "Objednávek měsíčně",
+   "cod": "Placeno na dobírku (%)",
+   "ref": "Nevyzvednuto z dobírek (%)",
+   "ship": "Doprava tam a zpět za jednu zásilku",
+   "cur": "€",
+   "res": "Nevyzvednuté zásilky vás stojí",
+   "per": "měsíčně",
+   "pay": "Semafor Start se zaplatí sám, když zastaví",
+   "payU": "nevyzvednutých zásilek měsíčně",
+   "pro": "Nad 1 000 objednávek měsíčně potřebujete tarif Pro.",
+   "fill": "Vyplňte všechna čtyři pole.",
+   "ex": "např."
   }
  },
  "sk": {
@@ -1246,7 +1464,9 @@ export const T: Record<Lang, T> = {
    "pricing": "Cenník",
    "faq": "Otázky",
    "login": "Prihlásiť",
-   "start": "Začať zadarmo"
+   "start": "Začať zadarmo",
+   "short": "Začať",
+   "menu": "Menu"
   },
   "hero": {
    "h1": "Posielajte zásielky len tým, ktorí si ich vyzdvihnú.",
@@ -1265,9 +1485,12 @@ export const T: Record<Lang, T> = {
    "place": "Odoslať objednávku",
    "green": "Žiadne hlásenia. Dobierka zostáva.",
    "red": "Nevyzdvihnuté zásielky v 3 e-shopoch. Dobierka je skrytá, platba kartou zostáva.",
-   "quiet": "Zákazník nevidí žiadne upozornenie.",
+   "quiet": "Bez verejného obviňovania: zákazník vidí len platbu kartou.",
    "title": "Pozrite sa, ako to funguje",
-   "sub": "Vyberte zákazníka. Semafor hneď rozhodne, čo uvidí pri platbe."
+   "sub": "Vyberte zákazníka. Semafor hneď rozhodne, čo uvidí pri platbe.",
+   "badge": "Príklad",
+   "note": "Vymyslené adresy, len na ukážku.",
+   "hidden": "skryté pre tohto zákazníka"
   },
   "stat": {
    "value": "80,1 %",
@@ -1363,9 +1586,9 @@ export const T: Record<Lang, T> = {
    ]
   },
   "trust": {
-   "title": "Údaje zákazníkov zostávajú súkromné",
+   "title": "Sieť nevidí údaje vašich zákazníkov",
    "items": [
-    "E-shopy zdieľajú len šifrované odtlačky, nikdy mená ani čísla.",
+    "E-shopy zdieľajú len nezvratné odtlačky (hash), nikdy mená, adresy ani čísla.",
     "Každý e-shop má pri zákazníkovi jeden hlas.",
     "Samotné meno nikoho nezablokuje.",
     "Zo siete môžete kedykoľvek odísť."
@@ -1400,12 +1623,16 @@ export const T: Record<Lang, T> = {
      "a": "Nie. Pri Gomag a MerchantPro stačí jeden riadok kódu na webe, s akýmkoľvek predplatným. S API kľúčom Semafor navyše zapíše štítok alebo poznámku k objednávke v e-shope."
     },
     {
+     "q": "Čo ak Semafor neodpovedá?",
+     "a": "Pokladňa funguje normálne: dobierka zostáva dostupná a objednávka prejde. Najviac počká 3 sekundy, raz. Objednávky sa skontrolujú automaticky, keď bude Semafor opäť dostupný."
+    },
+    {
      "q": "Vidí zákazník, že mu dobierka zmizla?",
-     "a": "Nezobrazí sa žiadne upozornenie. Dobierka mu jednoducho nie je ponúknutá a platba kartou zostáva."
+     "a": "Nezobrazí sa žiadna správa ani obvinenie. Dobierka mu jednoducho nie je ponúknutá a platba kartou zostáva. Odporúčame spomenúť kontrolu objednávok v zásadách ochrany osobných údajov e-shopu."
     },
     {
      "q": "Čo sa zdieľa s ostatnými e-shopmi?",
-     "a": "Len šifrované odtlačky e-mailu, telefónu a mena s adresou a dôvod. Nikdy čitateľné osobné údaje."
+     "a": "Len nezvratné odtlačky (hash) e-mailu, telefónu a mena s adresou a dôvod. Nikdy čitateľné osobné údaje."
     },
     {
      "q": "Môže byť omylom zablokovaný dobrý zákazník?",
@@ -1418,7 +1645,7 @@ export const T: Record<Lang, T> = {
    ]
   },
   "end": {
-   "title": "Menej nevyzdvihnutých zásielok hneď od prvého dňa.",
+   "title": "Menej nevyzdvihnutých zásielok od prvej skontrolovanej objednávky.",
    "sub": "E-shop prepojíte za pár minút. Prvých 14 dní je zadarmo."
   },
   "foot": {
@@ -1438,6 +1665,33 @@ export const T: Record<Lang, T> = {
     "Vložil do košíka",
     "Odišiel z pokladne"
    ]
+  },
+  "fp": {
+   "title": "Čo odchádza do siete",
+   "sub": "Napíšte e-mail alebo telefón. Semafor ho prevedie do jednotnej podoby a urobí z neho odtlačok, z ktorého ho nemožno spätne získať. Všetko sa počíta tu v prehliadači; nič neposielame.",
+   "label": "E-mail alebo telefón",
+   "ph": "Zuzana.Kovacova+promo@Gmail.com",
+   "s1": "Jednotná podoba",
+   "s2": "Odtlačok, ktorý odchádza do siete",
+   "same": "Skúste iný zápis tej istej adresy: odtlačok zostane rovnaký.",
+   "key": "Tu používame ukážkový kľúč; na serveri tajný kľúč.",
+   "bad": "Napíšte platný e-mail alebo telefón."
+  },
+  "calc": {
+   "title": "Koľko vás stoja nevyzdvihnuté zásielky",
+   "sub": "Zadajte čísla svojho e-shopu. Výpočet zostáva na stránke.",
+   "orders": "Objednávok mesačne",
+   "cod": "Platené na dobierku (%)",
+   "ref": "Nevyzdvihnuté z dobierok (%)",
+   "ship": "Doprava tam a späť za jednu zásielku",
+   "cur": "€",
+   "res": "Nevyzdvihnuté zásielky vás stoja",
+   "per": "mesačne",
+   "pay": "Semafor Start sa zaplatí sám, ak zastaví",
+   "payU": "nevyzdvihnutých zásielok mesačne",
+   "pro": "Nad 1 000 objednávok mesačne potrebujete tarif Pro.",
+   "fill": "Vyplňte všetky štyri polia.",
+   "ex": "napr."
   }
  },
  "pl": {
@@ -1449,7 +1703,9 @@ export const T: Record<Lang, T> = {
    "pricing": "Cennik",
    "faq": "Pytania",
    "login": "Zaloguj się",
-   "start": "Zacznij za darmo"
+   "start": "Zacznij za darmo",
+   "short": "Zacznij",
+   "menu": "Menu"
   },
   "hero": {
    "h1": "Wysyłaj paczki tylko tym, którzy je odbiorą.",
@@ -1468,9 +1724,12 @@ export const T: Record<Lang, T> = {
    "place": "Zamawiam",
    "green": "Brak zgłoszeń. Pobranie zostaje.",
    "red": "Nieodebrane paczki w 3 sklepach. Pobranie ukryte, płatność kartą zostaje.",
-   "quiet": "Klient nie widzi żadnego ostrzeżenia.",
+   "quiet": "Bez publicznych oskarżeń: klient widzi tylko płatność kartą.",
    "title": "Zobacz, jak to działa",
-   "sub": "Wybierz klienta. Semafor od razu decyduje, co zobaczy przy płatności."
+   "sub": "Wybierz klienta. Semafor od razu decyduje, co zobaczy przy płatności.",
+   "badge": "Przykład",
+   "note": "Wymyślone adresy, tylko do pokazu.",
+   "hidden": "ukryte dla tego klienta"
   },
   "stat": {
    "value": "60,7%",
@@ -1566,9 +1825,9 @@ export const T: Record<Lang, T> = {
    ]
   },
   "trust": {
-   "title": "Dane klientów pozostają prywatne",
+   "title": "Sieć nie widzi danych Twoich klientów",
    "items": [
-    "Sklepy dzielą się tylko zaszyfrowanymi odciskami, nigdy nazwiskami ani numerami.",
+    "Sklepy dzielą się tylko nieodwracalnymi odciskami (hash), nigdy nazwiskami, adresami ani numerami.",
     "Każdy sklep ma jeden głos na klienta.",
     "Samo imię i nazwisko nikogo nie blokuje.",
     "Z sieci możesz wyjść w każdej chwili."
@@ -1603,12 +1862,16 @@ export const T: Record<Lang, T> = {
      "a": "Nie. W Gomag i MerchantPro wystarczy jedna linijka kodu na stronie, w każdym abonamencie. Z kluczem API Semafor dopisuje też etykietę lub notatkę do zamówienia w sklepie."
     },
     {
+     "q": "Co się stanie, jeśli Semafor nie odpowiada?",
+     "a": "Koszyk działa normalnie: pobranie pozostaje dostępne, a zamówienie przechodzi. Czeka najwyżej 3 sekundy, jeden raz. Zamówienia zostaną sprawdzone automatycznie, gdy Semafor wróci."
+    },
+    {
      "q": "Czy klient widzi, że zniknęło pobranie?",
-     "a": "Nie pojawia się żadne ostrzeżenie. Pobranie po prostu nie jest mu oferowane, a płatność kartą zostaje."
+     "a": "Nie pojawia się żaden komunikat ani oskarżenie. Pobranie po prostu nie jest mu oferowane, a płatność kartą zostaje. Zalecamy wspomnieć o sprawdzaniu zamówień w polityce prywatności sklepu."
     },
     {
      "q": "Co jest udostępniane innym sklepom?",
-     "a": "Tylko zaszyfrowane odciski e-maila, telefonu oraz imienia i nazwiska z adresem, razem z powodem. Nigdy czytelne dane osobowe."
+     "a": "Tylko nieodwracalne odciski (hash) e-maila, telefonu oraz imienia i nazwiska z adresem, razem z powodem. Nigdy czytelne dane osobowe."
     },
     {
      "q": "Czy dobry klient może zostać zablokowany przez pomyłkę?",
@@ -1621,7 +1884,7 @@ export const T: Record<Lang, T> = {
    ]
   },
   "end": {
-   "title": "Mniej nieodebranych paczek od pierwszego dnia.",
+   "title": "Mniej nieodebranych paczek od pierwszego sprawdzonego zamówienia.",
    "sub": "Podłączysz sklep w kilka minut. Pierwsze 14 dni jest za darmo."
   },
   "foot": {
@@ -1641,6 +1904,33 @@ export const T: Record<Lang, T> = {
     "Dodał do koszyka",
     "Opuścił płatność"
    ]
+  },
+  "fp": {
+   "title": "Co trafia do sieci",
+   "sub": "Wpisz e-mail albo telefon. Semafor sprowadza go do jednej postaci i zamienia w odcisk, z którego nie da się go odtworzyć. Wszystko liczy się tutaj, w przeglądarce; niczego nie wysyłamy.",
+   "label": "E-mail lub telefon",
+   "ph": "Anna.Kowalska+promo@Gmail.com",
+   "s1": "Jedna postać",
+   "s2": "Odcisk, który trafia do sieci",
+   "same": "Wpisz ten sam adres inaczej: odcisk zostaje ten sam.",
+   "key": "Tutaj używamy klucza pokazowego; na serwerze klucza tajnego.",
+   "bad": "Wpisz poprawny e-mail lub numer telefonu."
+  },
+  "calc": {
+   "title": "Ile kosztują Cię nieodebrane paczki",
+   "sub": "Wpisz liczby swojego sklepu. Obliczenie zostaje na stronie.",
+   "orders": "Zamówienia miesięcznie",
+   "cod": "Płacone za pobraniem (%)",
+   "ref": "Nieodebrane spośród pobraniowych (%)",
+   "ship": "Wysyłka w obie strony za jedną paczkę",
+   "cur": "€",
+   "res": "Nieodebrane paczki kosztują Cię",
+   "per": "miesięcznie",
+   "pay": "Semafor Start zwraca się, jeśli zatrzyma",
+   "payU": "nieodebranych paczek miesięcznie",
+   "pro": "Powyżej 1000 zamówień miesięcznie potrzebujesz planu Pro.",
+   "fill": "Wypełnij wszystkie cztery pola.",
+   "ex": "np."
   }
  },
  "hr": {
@@ -1652,7 +1942,9 @@ export const T: Record<Lang, T> = {
    "pricing": "Cijene",
    "faq": "Pitanja",
    "login": "Prijava",
-   "start": "Počnite besplatno"
+   "start": "Počnite besplatno",
+   "short": "Počni",
+   "menu": "Izbornik"
   },
   "hero": {
    "h1": "Šaljite pakete samo onima koji ih preuzimaju.",
@@ -1671,9 +1963,12 @@ export const T: Record<Lang, T> = {
    "place": "Naruči",
    "green": "Nema prijava. Pouzeće ostaje.",
    "red": "Nepreuzeti paketi u 3 trgovine. Pouzeće je skriveno, plaćanje karticom ostaje.",
-   "quiet": "Kupac ne vidi nikakvo upozorenje.",
+   "quiet": "Bez javnih optužbi: kupac vidi samo plaćanje karticom.",
    "title": "Pogledajte kako radi",
-   "sub": "Odaberite kupca. Semafor odmah odlučuje što vidi pri plaćanju."
+   "sub": "Odaberite kupca. Semafor odmah odlučuje što vidi pri plaćanju.",
+   "badge": "Primjer",
+   "note": "Izmišljene adrese, samo za prikaz.",
+   "hidden": "skriveno za ovog kupca"
   },
   "how": {
    "title": "Počinjete u tri koraka",
@@ -1763,9 +2058,9 @@ export const T: Record<Lang, T> = {
    ]
   },
   "trust": {
-   "title": "Podaci kupaca ostaju privatni",
+   "title": "Mreža ne vidi podatke vaših kupaca",
    "items": [
-    "Trgovine dijele samo šifrirane otiske, nikad imena ni brojeve.",
+    "Trgovine dijele samo nepovratne otiske (hash), nikad imena, adrese ni brojeve.",
     "Svaka trgovina ima jedan glas po kupcu.",
     "Samo ime nikoga ne blokira.",
     "Iz mreže izlazite kad god želite."
@@ -1800,12 +2095,16 @@ export const T: Record<Lang, T> = {
      "a": "Ne. Kod Gomaga i MerchantPra dovoljan je jedan redak koda na stranici, uz bilo koju pretplatu. S API ključem Semafor upisuje i oznaku ili bilješku na narudžbu u trgovini."
     },
     {
+     "q": "Što ako Semafor ne odgovara?",
+     "a": "Blagajna radi normalno: pouzeće ostaje dostupno i narudžba prolazi. Čeka najviše 3 sekunde, jednom. Narudžbe se provjeravaju automatski kad se Semafor vrati."
+    },
+    {
      "q": "Vidi li kupac da je pouzeće uklonjeno?",
-     "a": "Ne prikazuje se nikakvo upozorenje. Pouzeće mu se jednostavno ne nudi, a plaćanje karticom ostaje."
+     "a": "Ne prikazuje se nikakva poruka ni optužba. Pouzeće mu se jednostavno ne nudi, a plaćanje karticom ostaje. Preporučujemo da provjeru narudžbi spomenete u politici privatnosti trgovine."
     },
     {
      "q": "Što se dijeli s drugim trgovinama?",
-     "a": "Samo šifrirani otisci e-pošte, telefona te imena s adresom, zajedno s razlogom. Nikad čitljivi osobni podaci."
+     "a": "Samo nepovratni otisci (hash) e-pošte, telefona te imena s adresom, zajedno s razlogom. Nikad čitljivi osobni podaci."
     },
     {
      "q": "Može li dobar kupac biti blokiran greškom?",
@@ -1818,7 +2117,7 @@ export const T: Record<Lang, T> = {
    ]
   },
   "end": {
-   "title": "Manje nepreuzetih paketa od prvog dana.",
+   "title": "Manje nepreuzetih paketa od prve provjerene narudžbe.",
    "sub": "Trgovinu povežete u nekoliko minuta. Prvih 14 dana je besplatno."
   },
   "foot": {
@@ -1838,6 +2137,33 @@ export const T: Record<Lang, T> = {
     "Stavio u košaricu",
     "Napustio plaćanje"
    ]
+  },
+  "fp": {
+   "title": "Što ide u mrežu",
+   "sub": "Upišite e-poštu ili telefon. Semafor ga svodi na isti oblik i pretvara u otisak iz kojeg se ne može vratiti. Sve se računa ovdje, u pregledniku; ništa ne šaljemo.",
+   "label": "E-pošta ili telefon",
+   "ph": "Ana.Horvat+promo@Gmail.com",
+   "s1": "Isti oblik",
+   "s2": "Otisak koji ide u mrežu",
+   "same": "Upišite istu adresu drukčije: otisak ostaje isti.",
+   "key": "Ovdje koristimo demonstracijski ključ; na poslužitelju tajni ključ.",
+   "bad": "Upišite ispravnu e-poštu ili broj telefona."
+  },
+  "calc": {
+   "title": "Koliko vas koštaju nepreuzeti paketi",
+   "sub": "Upišite brojke svoje trgovine. Izračun ostaje na stranici.",
+   "orders": "Narudžbi mjesečno",
+   "cod": "Plaćeno pouzećem (%)",
+   "ref": "Nepreuzeto od onih pouzećem (%)",
+   "ship": "Dostava u oba smjera za jedan paket",
+   "cur": "€",
+   "res": "Nepreuzeti paketi koštaju vas",
+   "per": "mjesečno",
+   "pay": "Semafor Start se isplati sam ako zaustavi",
+   "payU": "nepreuzetih paketa mjesečno",
+   "pro": "Iznad 1.000 narudžbi mjesečno trebate paket Pro.",
+   "fill": "Ispunite sva četiri polja.",
+   "ex": "npr."
   }
  }
 } as Record<Lang, T>;
