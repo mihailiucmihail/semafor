@@ -1,43 +1,71 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
+import type { ActionFunctionArgs, LinksFunction, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { json, redirect } from "@remix-run/node";
-import { Form, Link, useActionData, useNavigation } from "@remix-run/react";
+import { Form, Link, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
 import db from "~/lib/db.server";
 import { currentAccount, hashPassword, startSession } from "~/lib/auth.server";
-import { Light } from "~/components";
+import { AUTH, STORE_COUNTRIES } from "~/lib/landing/auth-i18n";
+import { AuthShell, Field, Password } from "~/lib/landing/AuthShell";
+import { clientIp, countryOf, pickLang } from "~/lib/landing/geo.server";
+import { isLang } from "~/lib/landing/i18n";
+import font from "@fontsource-variable/commissioner/wght.css?url";
+import css from "~/lib/landing/landing.css?url";
 
-export const meta: MetaFunction = () => [{ title: "Cont nou — Semafor" }];
+export const links: LinksFunction = () => [{ rel: "stylesheet", href: font }, { rel: "stylesheet", href: css }];
+export const meta: MetaFunction<typeof loader> = ({ data }) => [{ title: `${data ? AUTH[data.lang].reg : "Cont nou"} — Semafor` }];
+
 export async function loader({ request }: LoaderFunctionArgs) {
   if (await currentAccount(request)) throw redirect("/app");
-  return null;
+  const u = new URL(request.url);
+  const q = u.searchParams.get("lang") || undefined;
+  const lang = isLang(q) ? q : pickLang(request);
+  const cc = countryOf(clientIp(request));
+  const countries = [...STORE_COUNTRIES] as string[];
+  const byLang: Record<string, string> = { ro: "RO", bg: "BG", el: "GR", hu: "HU", cs: "CZ", sk: "SK", pl: "PL", hr: "HR" };
+  const country = cc && countries.includes(cc) ? cc : byLang[lang] ?? "RO";
+  const plan = u.searchParams.get("plan");
+  return json({ lang, country, countries, plan: plan === "start" || plan === "pro" ? plan : null });
 }
+
 export async function action({ request }: ActionFunctionArgs) {
   const f = await request.formData();
+  const l = String(f.get("lang") || "");
+  const e = AUTH[isLang(l) ? l : "ro"].e;
   const email = String(f.get("email") || "").trim().toLowerCase();
   const password = String(f.get("password") || "");
   const name = String(f.get("name") || "").trim() || null;
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "E-mail invalid." }, { status: 400 });
-  if (password.length < 8) return json({ error: "Parola trebuie să aibă cel puțin 8 caractere." }, { status: 400 });
-  if (process.env.REGISTER === "closed" && !(process.env.ALLOW_EMAILS || "").split(",").includes(email)) return json({ error: "Înregistrarea este deocamdată închisă." }, { status: 403 });
-  if (await db.account.findUnique({ where: { email } })) return json({ error: "Există deja un cont cu acest e-mail." }, { status: 400 });
-  const a = await db.account.create({ data: { email, name, passHash: hashPassword(password), country: String(f.get("country") || "RO") } });
+  const country = String(f.get("country") || "RO").toUpperCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: e.email }, { status: 400 });
+  if (password.length < 8) return json({ error: e.pw }, { status: 400 });
+  if (process.env.REGISTER === "closed" && !(process.env.ALLOW_EMAILS || "").split(",").includes(email)) return json({ error: e.closed }, { status: 403 });
+  if (await db.account.findUnique({ where: { email } })) return json({ error: e.exists }, { status: 400 });
+  const a = await db.account.create({ data: { email, name, passHash: hashPassword(password), country: (STORE_COUNTRIES as readonly string[]).includes(country) ? country : "RO" } });
   return redirect("/app/stores", { headers: { "Set-Cookie": await startSession(a.id) } });
 }
+
 export default function Register() {
+  const { lang, country, countries, plan } = useLoaderData<typeof loader>();
   const d = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
+  const t = AUTH[lang];
+  let names: Intl.DisplayNames | null = null;
+  try { names = new Intl.DisplayNames([lang], { type: "region" }); } catch { names = null; }
   return (
-    <div className="auth"><div className="card">
-      <div className="brand" style={{ padding: 0, marginBottom: 14 }}><Light /> Semafor</div>
-      <h1>Cont nou</h1>
-      <Form method="post" style={{ marginTop: 16 }}>
-        {d?.error && <div className="err">{d.error}</div>}
-        <div className="field"><label>Firma / magazinul</label><input name="name" autoComplete="organization" /></div>
-        <div className="field"><label>E-mail</label><input name="email" type="email" required autoComplete="email" /></div>
-        <div className="field"><label>Parolă</label><input name="password" type="password" required minLength={8} autoComplete="new-password" /></div>
-        <div className="field"><label>Țara magazinului</label><select name="country" defaultValue="RO"><option value="RO">România</option><option value="MD">Moldova</option><option value="BG">Bulgaria</option><option value="HU">Ungaria</option></select></div>
-        <button className="btn" disabled={busy} style={{ width: "100%", justifyContent: "center" }}>Creează cont</button>
+    <AuthShell lang={lang} title={t.reg}>
+      <p className="sm-auth-note">{t.trial}{plan && <> {t.plan}: <b>{plan === "pro" ? "Pro" : "Start"}</b>.</>}</p>
+      <Form method="post">
+        <input type="hidden" name="lang" value={lang} />
+        {d?.error && <div className="sm-auth-err" role="alert">{d.error}</div>}
+        <Field id="r-name" label={t.company} note={t.optional}><input id="r-name" name="name" autoComplete="organization" /></Field>
+        <Field id="r-email" label={t.email}><input id="r-email" name="email" type="email" required autoComplete="email" /></Field>
+        <Field id="r-pass" label={t.password}><Password id="r-pass" auto="new-password" show={t.show} hide={t.hide} /></Field>
+        <Field id="r-country" label={t.country}>
+          <select id="r-country" name="country" defaultValue={country}>
+            {countries.map((c) => <option key={c} value={c}>{names?.of(c) ?? c}</option>)}
+          </select>
+        </Field>
+        <button className="sm-btn sm-auth-btn" disabled={busy}>{t.create}</button>
       </Form>
-      <p className="small mute" style={{ marginTop: 14 }}>Ai deja cont? <Link to="/login">Intră</Link></p>
-    </div></div>
+      <p className="sm-auth-alt">{t.have} <Link to={`/login?lang=${lang}`}>{t.enter}</Link></p>
+    </AuthShell>
   );
 }
