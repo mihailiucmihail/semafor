@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LANGS, LANG_NAME, T, type Lang } from "./i18n";
 import { PLANS } from "~/lib/plans";
-import { normEmail, normPhone } from "../../../../core/normalize";
+import { normEmail, normPhone } from "../../../core/normalize";
 
 const EUR_PER_LEI = 1 / 4.97; // BNR, December 2026 (approximate, shown with "≈")
 const eur = (lei: number) => `≈ ${Math.round(lei * EUR_PER_LEI)} €`;
