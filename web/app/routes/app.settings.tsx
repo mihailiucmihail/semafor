@@ -28,6 +28,7 @@ export async function action({ request }: ActionFunctionArgs) {
   s.network.red = Math.max(s.network.yellow, Number(f.get("nred")) || 3);
   s.alertOn = (["red", "yellow", "off"].includes(String(f.get("alertOn"))) ? f.get("alertOn") : "red") as any;
   s.alertEmail = String(f.get("alertEmail") || "").trim() || null;
+  s.hideCod = (["red", "yellow", "off"].includes(String(f.get("hideCod"))) ? f.get("hideCod") : "red") as any;
   await db.account.update({ where: { id: a.id }, data: { settings: s as any, name: String(f.get("name") || "").trim() || null, country: String(f.get("country") || a.country) } });
   return json({ ok: "Setările au fost salvate." });
 }
@@ -52,6 +53,9 @@ export default function Settings() {
             <div className="field"><label>Galben de la … magazine</label><input name="nyellow" type="number" min={1} defaultValue={s.network.yellow} /></div>
             <div className="field"><label>Roșu de la … magazine</label><input name="nred" type="number" min={1} defaultValue={s.network.red} /></div>
           </div>
+          <h2 style={{ marginTop: 18 }}>Plata ramburs</h2>
+          <div className="field"><select name="hideCod" defaultValue={s.hideCod}><option value="red">Ascunde rambursul clienților roșii</option><option value="yellow">Ascunde rambursul clienților roșii și galbeni</option><option value="off">Nu ascunde rambursul</option></select>
+            <div className="help">Prin codul de pe site, fără cheie API: când clientul scrie e-mailul sau telefonul în formularul de comandă, Semafor îl verifică, iar dacă e pe listă, opțiunea de plată la livrare dispare și rămâne plata cu cardul. Dacă magazinul nu are altă metodă de plată, rambursul rămâne.</div></div>
           <h2 style={{ marginTop: 18 }}>Alerte pe e-mail</h2>
           <div className="field"><select name="alertOn" defaultValue={s.alertOn}><option value="red">Doar comenzile roșii</option><option value="yellow">Roșii și galbene</option><option value="off">Fără e-mailuri</option></select></div>
           <div className="field"><label>Trimite la</label><input name="alertEmail" type="email" defaultValue={s.alertEmail ?? ""} placeholder={email} /></div>
