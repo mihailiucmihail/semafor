@@ -1,0 +1,165 @@
+// Ablauf im Browser: Selfie → Vorschau (Status abfragen) → Stripe → 4 Fotos.
+(() => {
+  const $ = s => document.querySelector(s)
+  const ERR = {
+    photo: 'Dieses Bild können wir nicht verwenden. Bitte laden Sie ein JPG- oder PNG-Foto hoch (max. 4 MB).',
+    limit: 'Sie haben heute schon mehrere Vorschauen erstellt. Bitte versuchen Sie es morgen wieder.',
+    consent: 'Bitte bestätigen Sie die Datenschutzhinweise.',
+    preview: 'Die Vorschau konnte nicht erstellt werden. Bitte versuchen Sie es mit einem anderen Selfie.',
+    payments: 'Die Zahlung ist gerade nicht verfügbar. Bitte versuchen Sie es in ein paar Minuten erneut.',
+    net: 'Keine Verbindung. Bitte prüfen Sie Ihr Internet und versuchen Sie es erneut.',
+    nofile: 'Bitte wählen Sie zuerst ein Selfie aus.',
+    wave: 'Bitte bestätigen Sie den Hinweis zum Widerrufsrecht.',
+    unpaid: 'Wir konnten die Zahlung noch nicht bestätigen. Bitte laden Sie die Seite in einer Minute neu.',
+    rest: 'Ein Foto konnte nicht erstellt werden. Laden Sie die Seite neu – wir versuchen es erneut.',
+  }
+  let file = null, id = null, key = null, timer = null
+
+  const show = phase => {
+    document.querySelectorAll('[data-phase]').forEach(el => { el.hidden = el.dataset.phase !== phase })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const err = (phase, msg) => {
+    const el = document.querySelector(`[data-phase="${phase}"] .bf-err`)
+    if (!el) return
+    el.textContent = msg || ''
+    el.hidden = !msg
+  }
+
+  // Stil-Auswahl hervorheben
+  document.querySelectorAll('.bf-style input').forEach(r => r.addEventListener('change', () => {
+    document.querySelectorAll('.bf-style').forEach(l => l.classList.toggle('on', l.querySelector('input').checked))
+  }))
+
+  // Selfie wählen
+  $('#file').addEventListener('change', e => {
+    file = e.target.files?.[0] ?? null
+    err('form', '')
+    const t = $('#thumb')
+    if (t.src) URL.revokeObjectURL(t.src)
+    t.hidden = !file
+    $('.bf-drop-change').hidden = !file
+    $('#drop').classList.toggle('has', Boolean(file))
+    if (file) t.src = URL.createObjectURL(file)
+  })
+
+  // verkleinert das Selfie im Browser (max. 1536 px), damit der Upload auch mobil schnell geht
+  async function shrink(f) {
+    try {
+      const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' })
+      const s = Math.min(1, 1536 / Math.max(bmp.width, bmp.height))
+      const c = document.createElement('canvas')
+      c.width = Math.round(bmp.width * s)
+      c.height = Math.round(bmp.height * s)
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height)
+      return await new Promise(r => c.toBlob(b => r(b || f), 'image/jpeg', 0.9))
+    } catch { return f }
+  }
+
+  async function check() {
+    clearTimeout(timer)
+    try {
+      const r = await fetch(`/api/status?id=${id}${key ? `&k=${key}` : ''}`, { cache: 'no-store' })
+      if (r.status === 404) { show('gone'); return }
+      const s = await r.json()
+      if (s.paid) {
+        show('paid'); paint(s)
+        if (s.photos.length < s.total && s.working) timer = setTimeout(check, 4000)
+      } else if (s.preview) {
+        $('#preview').src = s.preview
+        show('preview')
+      } else if (s.error) {
+        show('form'); err('form', ERR[s.error] || ERR.preview)
+      } else {
+        show('making')
+        timer = setTimeout(check, 3000)
+      }
+    } catch { timer = setTimeout(check, 5000) }
+  }
+
+  function paint(s) {
+    const done = s.photos.length >= s.total
+    $('#bf-done-h').textContent = done ? 'Ihre Bewerbungsfotos sind fertig.' : 'Danke! Ihre Fotos werden erstellt …'
+    $('#done-lead').textContent = done
+      ? 'Laden Sie Ihre Fotos jetzt herunter. Sie bleiben 7 Tage unter dieser Adresse verfügbar.'
+      : 'Das dauert ein bis zwei Minuten. Bitte lassen Sie diese Seite geöffnet. Die fertigen Fotos erscheinen hier.'
+    const grid = $('#grid')
+    grid.innerHTML = ''
+    for (let i = 0; i < s.total; i++) {
+      const src = s.photos[i]
+      if (src) {
+        const fig = document.createElement('figure')
+        fig.className = 'bf-frame'
+        const img = document.createElement('img')
+        img.src = src
+        img.alt = `Bewerbungsfoto ${i + 1}`
+        const a = document.createElement('a')
+        a.className = 'bf-dl'
+        a.href = `${src}&fmt=jpg&dl=1`
+        a.setAttribute('download', '')
+        a.textContent = 'JPG herunterladen'
+        fig.append(img, a)
+        grid.append(fig)
+      } else {
+        const d = document.createElement('div')
+        d.className = 'bf-frame bf-frame-wait'
+        d.append(document.createElement('span'))
+        grid.append(d)
+      }
+    }
+    err('paid', s.error === 'rest' && !s.working ? ERR.rest : '')
+  }
+
+  $('#form').addEventListener('submit', async e => {
+    e.preventDefault()
+    if (!file) { err('form', ERR.nofile); return }
+    if (!$('#ok').checked) { err('form', ERR.consent); return }
+    const btn = $('#form .bf-btn')
+    btn.disabled = true; btn.textContent = 'Wird hochgeladen …'
+    err('form', '')
+    try {
+      const fd = new FormData()
+      fd.append('photo', await shrink(file), 'selfie.jpg')
+      fd.append('style', document.querySelector('.bf-style input:checked')?.value || 'hell')
+      fd.append('ok', '1')
+      const r = await fetch('/api/start', { method: 'POST', body: fd })
+      const d = await r.json()
+      if (!d.id) { err('form', ERR[d.error] || ERR.preview); return }
+      id = d.id
+      history.replaceState(null, '', `/?id=${id}`)
+      show('making')
+      check()
+    } catch { err('form', ERR.net) } finally { btn.disabled = false; btn.textContent = 'Kostenlose Vorschau erstellen' }
+  })
+
+  $('#pay').addEventListener('click', async () => {
+    if (!$('#wave').checked) { err('preview', ERR.wave); return }
+    const btn = $('#pay')
+    const label = btn.textContent
+    btn.disabled = true; btn.textContent = 'Einen Moment …'
+    err('preview', '')
+    try {
+      const r = await fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, ok: true }) })
+      const d = await r.json()
+      if (d.url) { location.href = d.url; return }
+      err('preview', ERR[d.error] || ERR.payments)
+    } catch { err('preview', ERR.net) } finally { btn.disabled = false; btn.textContent = label }
+  })
+
+  $('#again').addEventListener('click', () => { location.href = '/' })
+
+  // Rückkehr von Stripe (?s=) oder ein gespeicherter Link
+  const q = new URLSearchParams(location.search)
+  const qid = q.get('id')
+  if (qid && /^[a-f0-9]{24}$/.test(qid)) {
+    id = qid
+    const s = q.get('s')
+    if (s) {
+      show('paid')
+      fetch('/api/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, s }) })
+        .then(r => r.json())
+        .then(d => { if (d.key) key = d.key; else err('paid', ERR.unpaid); check() })
+        .catch(() => check())
+    } else check()
+  }
+})()
