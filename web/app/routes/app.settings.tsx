@@ -45,7 +45,7 @@ export default function Settings() {
         <Form method="post" className="card">
           <h2>Cont</h2>
           <div className="field"><label>Firma</label><input name="name" defaultValue={name ?? ""} /></div>
-          <div className="field"><label>Țara (pentru telefoane fără prefix)</label><select name="country" defaultValue={country}><option value="RO">România</option><option value="MD">Moldova</option><option value="BG">Bulgaria</option><option value="HU">Ungaria</option></select></div>
+          <div className="field"><label>Țara (pentru telefoane fără prefix)</label><select name="country" defaultValue={country}><option value="RO">România</option><option value="MD">Moldova</option><option value="BG">Bulgaria</option><option value="HU">Ungaria</option><option value="GR">Grecia</option><option value="CY">Cipru</option><option value="CZ">Cehia</option><option value="SK">Slovacia</option><option value="PL">Polonia</option><option value="HR">Croația</option><option value="RS">Serbia</option><option value="SI">Slovenia</option></select></div>
           <h2 style={{ marginTop: 18 }}>Rețea</h2>
           <div className="field"><label><input type="checkbox" name="share" defaultChecked={s.network.share} style={{ width: "auto", marginRight: 8 }} />Trimit clienții mei în rețea (doar amprente criptate)</label></div>
           <div className="field"><label>Motive trimise în rețea</label>{REASONS.map((r) => <label key={r} style={{ fontWeight: 400 }}><input type="checkbox" name={"r_" + r} defaultChecked={s.network.reasons.includes(r)} style={{ width: "auto", marginRight: 8 }} />{REASON_RO[r]}</label>)}</div>

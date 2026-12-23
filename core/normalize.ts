@@ -31,6 +31,7 @@ export function normEmail(raw: string): string | null {
 
 const CC: Record<string, string> = {
   RO: '40', MD: '373', DE: '49', PL: '48', AT: '43', IT: '39', ES: '34', FR: '33', GB: '44', HU: '36', BG: '359',
+  GR: '30', CY: '357', CZ: '420', SK: '421', HR: '385', RS: '381', SI: '386',
   IN: '91', PK: '92', MA: '212', EG: '20',
 };
 

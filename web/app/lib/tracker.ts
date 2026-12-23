@@ -3,10 +3,10 @@ const COD = String.raw`// Cash on delivery (ramburs) hidden for red buyers, with
 // is checked when typed and again at the order button; the server answers only "hide or not".
 var C=E.replace(/\/api\/t$/,'/api/c'),RED=0,pend=null,asked={},by=0;
 try{RED=sessionStorage.getItem('_smf_h')==='1'}catch(e){}
-var codRe=/ramburs|plat[aă]\s*(la|cu)\s*(livrare|primire|curier)|la\s+livrare|numerar\s+la|cash\s*on\s*delivery|\bcod\b|nachnahme|ut[aá]nv[eé]t/i,payRe=/pay|plat|metod|method|achit/i;
+var codRe=/ramburs|plat[aă]\s*(la|cu)\s*(livrare|primire|curier)|la\s+livrare|numerar\s+la|cash\s*on\s*delivery|\bcod\b|nachnahme|ut[aá]nv[eé]t|αντικαταβολ|наложен|dob[ií]rk|dobierk|pobrani|pouze[cć]|pouzeće/i,payRe=/pay|plat|metod|method|achit|πληρωμ|плащ|płat|fizet|platb/i;
 function txt(r){var t='';try{if(r.id){var l=D.querySelector('label[for="'+(window.CSS&&CSS.escape?CSS.escape(r.id):r.id)+'"]');if(l)t+=' '+l.textContent}var lb=r.closest&&r.closest('label');if(lb)t+=' '+lb.textContent;if(!t.trim()){var p=r.parentElement;for(var i=0;i<3&&p;i++,p=p.parentElement){var x=(p.textContent||'').trim();if(x){t=x.slice(0,200);break}}}}catch(e){}return(t+' '+(r.value||'')).replace(/\s+/g,' ').slice(0,300)}
 function isPay(r){var s=(r.name||'')+' '+(r.id||''),p=r;for(var i=0;i<5&&p;i++,p=p.parentElement)s+=' '+(typeof p.className==='string'?p.className:'')+' '+(p.id||'');return payRe.test(s)}
-function isCod(r){var t=txt(r);return codRe.test(t)&&(isPay(r)||/plat|pay|livr|deliver/i.test(t))}
+function isCod(r){var t=txt(r);return codRe.test(t)&&(isPay(r)||/plat|pay|livr|deliver|πληρωμ|плащ|płat|fizet|platb|dostav|doruč|παράδοσ/i.test(t))}
 function box(r){var c=(r.closest&&r.closest('li,tr,label'))||r.parentElement,p=c;for(var i=0;i<5&&p&&p.parentElement&&p.parentElement!==D.body&&p.parentElement.tagName!=='FORM';i++){var q=p.parentElement;if(q.querySelectorAll('input[type=radio]').length>1)break;p=q;c=p}return c}
 function hideCod(){if(!RED)return;var rs=D.querySelectorAll('input[type=radio]'),g={};for(var i=0;i<rs.length;i++){var r=rs[i];if(!r.name)continue;(g[r.name]=g[r.name]||{cod:[],other:[]})[isCod(r)?'cod':'other'].push(r)}
 for(var n in g){var x=g[n];if(!x.cod.length||!x.other.length)continue;var was=0;
@@ -16,7 +16,7 @@ function contact(){var c={};try{c=JSON.parse(sessionStorage.getItem('_smf_c')||'
 function smfCheck(){var c=contact();if(!c.email&&!c.phone)return pend;var key=(c.email||'')+'|'+(c.phone||'');if(asked[key])return pend;asked[key]=1;
 pend=fetch(C,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({k:K,d:dev,u:L.href.slice(0,500),email:c.email,phone:c.phone,first:c.first,last:c.last,address:c.address,city:c.city})}).then(function(r){return r.json()}).then(function(j){if(j&&j.h){RED=1;try{sessionStorage.setItem('_smf_h','1')}catch(e){}hideCod()}}).catch(function(){});return pend}
 function codOn(){return[].some.call(D.querySelectorAll('input[type=radio]:checked'),isCod)}
-var buyRe=/trimite|plaseaz|finaliz|comand|place\s*order|confirm|cump[aă]r|send\s*order/i;
+var buyRe=/trimite|plaseaz|finaliz|comand|place\s*order|confirm|cump[aă]r|send\s*order|ολοκλήρωσ|παραγγελ|поръч|objedn|zamaw|zamów|naru[čc]|megrendel|rendel[eé]s/i;
 D.addEventListener('click',function(e){if(by)return;var el=e.target&&e.target.closest&&e.target.closest('button,input[type=submit],a');if(!el||!buyRe.test((el.textContent||'')+' '+(el.value||''))||!codOn())return;
 var p=smfCheck();if(RED){e.preventDefault();e.stopImmediatePropagation();hideCod();return}if(!p)return;
 e.preventDefault();e.stopImmediatePropagation();var done=0,go=function(){if(done)return;done=1;if(RED){hideCod();return}by=1;try{el.click()}finally{by=0}};p.then(go,go);setTimeout(go,3000)},true);
