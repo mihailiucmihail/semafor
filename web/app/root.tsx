@@ -1,4 +1,4 @@
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "@remix-run/react";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useMatches } from "@remix-run/react";
 import type { LinksFunction } from "@remix-run/node";
 import styles from "./styles.css?url";
 
@@ -8,8 +8,9 @@ export const links: LinksFunction = () => [
 ];
 
 export default function App() {
+  const lang = useMatches().map((m) => (m.data as { lang?: string } | undefined)?.lang).find(Boolean) ?? "ro";
   return (
-    <html lang="ro">
+    <html lang={lang}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />

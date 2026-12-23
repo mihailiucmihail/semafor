@@ -1,27 +1,25 @@
-import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
-import { redirect } from "@remix-run/node";
-import { Link } from "@remix-run/react";
+import type { HeadersFunction, LinksFunction, LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
+import { json, redirect } from "@remix-run/node";
+import { useLoaderData } from "@remix-run/react";
 import { currentAccount } from "~/lib/auth.server";
-import { Light } from "~/components";
+import { Landing } from "~/lib/landing/Landing";
+import { pickLang } from "~/lib/landing/geo.server";
+import { origin } from "~/lib/landing/route.server";
+import { landingMeta } from "~/lib/landing/meta";
+import font from "@fontsource-variable/commissioner/wght.css?url";
+import css from "~/lib/landing/landing.css?url";
 
-export const meta: MetaFunction = () => [{ title: "Semafor — listă neagră pentru magazine online" }, { name: "description", content: "Semafor verifică fiecare comandă din magazinul tău (Gomag, MerchantPro, WooCommerce, Shopify) după lista neagră și rețeaua de magazine." }];
+export const links: LinksFunction = () => [{ rel: "stylesheet", href: font }, { rel: "stylesheet", href: css }];
 
 export async function loader({ request }: LoaderFunctionArgs) {
   if (await currentAccount(request)) throw redirect("/app");
-  return null;
+  // The page language follows the visitor (chosen language → country → browser); the URL stays "/".
+  return json({ lang: pickLang(request), base: origin(request) }, { headers: { Vary: "Cookie, Accept-Language, X-Forwarded-For", "Cache-Control": "private, max-age=0" } });
 }
+export const headers: HeadersFunction = ({ loaderHeaders }) => loaderHeaders;
+export const meta: MetaFunction<typeof loader> = ({ data }) => (data ? landingMeta(data.lang, data.base, "/") : []);
+
 export default function Index() {
-  return (
-    <div className="auth">
-      <div className="card" style={{ maxWidth: 520 }}>
-        <div className="brand" style={{ padding: 0, marginBottom: 16 }}><Light /> Semafor</div>
-        <h1>Listă neagră pentru orice magazin online</h1>
-        <p className="mute">Conectezi magazinul (Gomag, MerchantPro, WooCommerce sau Shopify) cu o cheie API. Semafor verifică fiecare comandă nouă după lista ta neagră și după rețeaua de magazine și o marchează roșu sau galben înainte s-o expediezi.</p>
-        <div className="row" style={{ marginTop: 18 }}>
-          <Link className="btn" to="/register">Creează cont</Link>
-          <Link className="btn ghost" to="/login">Intră în cont</Link>
-        </div>
-      </div>
-    </div>
-  );
+  const { lang } = useLoaderData<typeof loader>();
+  return <Landing lang={lang} />;
 }
