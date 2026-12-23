@@ -26,6 +26,34 @@
     el.hidden = !msg
   }
 
+  // Vorher/Nachher-Regler: Ziehen, Tippen, Pfeiltasten; einmal kurz zeigen, dass er sich bewegt
+  const cmp = document.getElementById('compare')
+  if (cmp) {
+    const range = cmp.querySelector('.px-range')
+    const set = v => { cmp.style.setProperty('--pos', `${v}%`); range.value = v }
+    range.addEventListener('input', () => set(range.value))
+    const fromX = x => { const r = cmp.getBoundingClientRect(); set(Math.max(0, Math.min(100, ((x - r.left) / r.width) * 100))) }
+    cmp.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'mouse') fromX(e.clientX) })
+    cmp.addEventListener('pointerdown', e => fromX(e.clientX))
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      let t0 = null, touched = false
+      cmp.addEventListener('pointerenter', () => { touched = true }, { once: true })
+      const keys = [[0, 50], [700, 18], [1500, 82], [2200, 50]]
+      const step = ts => {
+        if (touched) return
+        t0 ??= ts
+        const t = ts - t0
+        const i = keys.findIndex(k => k[0] > t)
+        if (i === -1) { set(50); return }
+        const [a, va] = keys[i - 1], [b, vb] = keys[i]
+        const p = (t - a) / (b - a), e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2
+        set(va + (vb - va) * e)
+        requestAnimationFrame(step)
+      }
+      setTimeout(() => requestAnimationFrame(step), 600)
+    }
+  }
+
   // Stil-Auswahl hervorheben
   document.querySelectorAll('.bf-style input').forEach(r => r.addEventListener('change', () => {
     document.querySelectorAll('.bf-style').forEach(l => l.classList.toggle('on', l.querySelector('input').checked))
