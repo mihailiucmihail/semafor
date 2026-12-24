@@ -204,3 +204,17 @@
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('go'); io.unobserve(e.target) } }), { threshold: 0.45 })
   els.forEach(e => io.observe(e))
 })()
+
+// Vergleich: Stil wechseln
+;(() => {
+  const box = document.querySelector('.cmpw')
+  if (!box) return
+  const after = box.querySelector('.px-after')
+  box.querySelectorAll('.sty button').forEach(b => b.addEventListener('click', () => {
+    box.querySelectorAll('.sty button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b) })
+    after.style.opacity = '0.15'
+    const img = new Image()
+    img.onload = () => { after.src = b.dataset.img; after.style.opacity = '' }
+    img.src = b.dataset.img
+  }))
+})()
