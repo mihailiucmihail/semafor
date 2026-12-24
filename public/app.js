@@ -209,7 +209,7 @@
 ;(() => {
   const box = document.querySelector('.cmpw')
   if (!box) return
-  const after = box.querySelector('.px-after')
+  const after = box.querySelector('#cmpRes')
   box.querySelectorAll('.sty button').forEach(b => b.addEventListener('click', () => {
     box.querySelectorAll('.sty button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b) })
     after.style.opacity = '0.15'
