@@ -218,3 +218,17 @@
     img.src = b.dataset.img
   }))
 })()
+
+// Beispiele: Antippen tauscht Selfie und Bewerbungsfoto
+;(() => {
+  document.querySelectorAll('.lb-ex figure').forEach(f => {
+    const swap = () => {
+      const big = f.querySelector(':scope > img'), small = f.querySelector('.sf img'), tag = f.querySelector('.sf i')
+      const [bs, ba] = [big.src, big.alt]
+      big.src = small.src; big.alt = small.alt; small.src = bs; small.alt = ba
+      tag.textContent = f.classList.toggle('flip') ? 'Ergebnis' : 'Selfie'
+    }
+    f.addEventListener('click', swap)
+    f.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); swap() } })
+  })
+})()
