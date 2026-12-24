@@ -4,7 +4,7 @@ import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import Stripe from 'stripe'
-import { PRICE, STYLES, normalize, portrait, toJpeg, watermark } from './lib/gen.js'
+import { PRICE, STYLES, normalize, portrait, toJpeg, cropJpeg, watermark } from './lib/gen.js'
 import { home, legal } from './lib/pages.js'
 import { ID, getFile, hashIp, newId, newKey, patchMeta, prune, putFile, readMeta, takePreview, writeMeta } from './lib/store.js'
 
@@ -116,10 +116,11 @@ app.get('/api/img/:id/:name', async c => {
   }
   const file = await getFile(id, name === 'w0' ? 'w0.jpg' : `${name}.webp`)
   if (!file) return c.notFound()
-  const jpg = name.startsWith('r') && c.req.query('fmt') === 'jpg'
-  const out = jpg ? await toJpeg(file) : file
+  const crop = name.startsWith('r') && ['cv', 'sq'].includes(c.req.query('crop')) ? c.req.query('crop') : ''
+  const jpg = name.startsWith('r') && (c.req.query('fmt') === 'jpg' || !!crop)
+  const out = crop ? await cropJpeg(file, crop) : jpg ? await toJpeg(file) : file
   const headers = { 'content-type': name === 'w0' || jpg ? 'image/jpeg' : 'image/webp', 'cache-control': 'private, max-age=3600' }
-  if (c.req.query('dl') === '1') headers['content-disposition'] = `attachment; filename="Bewerbungsfoto-${Number(name.slice(1)) + 1}.${jpg ? 'jpg' : 'webp'}"`
+  if (c.req.query('dl') === '1') headers['content-disposition'] = `attachment; filename="Bewerbungsfoto-${Number(name.slice(1)) + 1}${crop === 'cv' ? '-Lebenslauf' : crop === 'sq' ? '-quadratisch' : ''}.${jpg ? 'jpg' : 'webp'}"`
   return c.body(out, 200, headers)
 })
 

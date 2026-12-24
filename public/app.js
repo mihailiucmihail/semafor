@@ -121,12 +121,17 @@
         const img = document.createElement('img')
         img.src = src
         img.alt = `Bewerbungsfoto ${i + 1}`
-        const a = document.createElement('a')
-        a.className = 'bf-dl'
-        a.href = `${src}&fmt=jpg&dl=1`
-        a.setAttribute('download', '')
-        a.textContent = 'JPG herunterladen'
-        fig.append(img, a)
+        const links = document.createElement('div')
+        links.className = 'bf-dls'
+        for (const [q, t] of [['fmt=jpg', 'Original 2:3'], ['crop=cv', 'Lebenslauf'], ['crop=sq', 'Quadratisch']]) {
+          const a = document.createElement('a')
+          a.className = 'bf-dl'
+          a.href = `${src}&${q}&dl=1`
+          a.setAttribute('download', '')
+          a.textContent = t
+          links.append(a)
+        }
+        fig.append(img, links)
         grid.append(fig)
       } else {
         const d = document.createElement('div')
@@ -190,4 +195,12 @@
         .catch(() => check())
     } else check()
   }
+})()
+
+// Fenster „Ihre Fotos werden erstellt“: Animation startet, wenn es sichtbar wird
+;(() => {
+  const els = document.querySelectorAll('[data-anim]')
+  if (!('IntersectionObserver' in window)) return els.forEach(e => e.classList.add('go'))
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('go'); io.unobserve(e.target) } }), { threshold: 0.45 })
+  els.forEach(e => io.observe(e))
 })()
