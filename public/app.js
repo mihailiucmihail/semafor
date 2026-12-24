@@ -213,9 +213,11 @@
   box.querySelectorAll('.sty button').forEach(b => b.addEventListener('click', () => {
     box.querySelectorAll('.sty button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b) })
     after.style.opacity = '0.15'
-    const img = new Image()
-    img.onload = () => { after.src = b.dataset.img; after.style.opacity = '' }
-    img.src = b.dataset.img
+    const sel = box.querySelector('#cmpSel'), img = new Image(), img2 = new Image()
+    let n = 0
+    const done = () => { if (++n < 2) return; after.src = b.dataset.img; if (sel && b.dataset.sel) sel.src = b.dataset.sel; after.style.opacity = '' }
+    img.onload = img2.onload = done
+    img.src = b.dataset.img; img2.src = b.dataset.sel || b.dataset.img
   }))
 })()
 

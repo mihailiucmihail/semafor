@@ -396,3 +396,7 @@
 .cmpw .sty button { grid-template-columns: 1fr; text-align: center; font-size: 13px; }
 .cmpw .sty img { width: 100%; height: auto; aspect-ratio: 3 / 4; }
 @media (max-width: 520px) { .cmpw .pair { grid-template-columns: 1fr 26px 1fr; gap: 6px; } .cmpw .pair .arr { width: 26px; height: 26px; } }
+/* Regler zurück: ganze Köpfe, Selfie genau auf das Ergebnis ausgerichtet */
+.cmpw .px-compare { aspect-ratio: 4 / 5; max-width: 460px; width: 100%; margin: 0 auto; border-radius: 14px; }
+.cmpw .px-compare img { height: 100%; object-position: center 22%; }
+@media (max-width: 520px) { .cmpw .px-compare { width: min(100%, 46vh); } }
