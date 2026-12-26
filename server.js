@@ -1,12 +1,12 @@
-// Bewerbungsfoto – KI-Bewerbungsfotos aus einem Selfie (Railway). Eine kostenlose Vorschau mit Wasserzeichen,
-// dann 4 Fotos für 9,99 € über Stripe (Konto MG Store). Siehe README.md.
+// Bewerbungsfoto – KI-Bewerbungsfotos aus einem Selfie (Railway). Drei kostenlose Vorschauen mit Wasserzeichen (eine pro Stil),
+// dann ein Paket über Stripe (Konto MG Store): Basis, Komplett oder Pro (lib/gen.js PLANS). Siehe README.md.
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import Stripe from 'stripe'
-import { PRICE, STYLES, normalize, portrait, toJpeg, cropJpeg, watermark } from './lib/gen.js'
+import { PLANS, PREVIEW_QUALITY, PRICE, STYLES, normalize, portrait, toJpeg, cropJpeg, watermark } from './lib/gen.js'
 import { home, legal } from './lib/pages.js'
-import { ID, getFile, hashIp, newId, newKey, patchMeta, prune, putFile, readMeta, takePreview, writeMeta } from './lib/store.js'
+import { ID, getFile, hasFile, hashIp, newId, newKey, patchMeta, prune, putFile, readMeta, takePreview, writeMeta } from './lib/store.js'
 
 const app = new Hono()
 let stripeClient = null
@@ -20,21 +20,47 @@ const ipOf = c => (c.req.header('x-forwarded-for') || '').split(',')[0].trim() |
 
 // ---- Arbeit im Hintergrund (der Server läuft dauerhaft) ----
 const running = new Set()
+const SIDS = Object.keys(STYLES)
+const selfiesOf = async (id, meta) => (await Promise.all(Array.from({ length: meta.selfies || 1 }, (_, i) => getFile(id, i ? `in${i + 1}.jpg` : 'in.jpg')))).filter(Boolean)
+
+/** führt Aufgaben mit höchstens n gleichzeitig aus (OpenAI-Ratenlimit) */
+async function pool(tasks, n) {
+  const out = []
+  let i = 0
+  await Promise.all(Array.from({ length: Math.min(n, tasks.length) }, async () => {
+    while (i < tasks.length) { const k = i++; out[k] = await tasks[k]().then(v => ({ ok: true, v }), e => ({ ok: false, e })) }
+  }))
+  return out
+}
+
+// Vorschau: ein Foto pro Stil, gleichzeitig; jedes erscheint auf der Seite, sobald es fertig ist (Datei w-<stil>.jpg)
 async function runPreview(id) {
   if (running.has(`p${id}`)) return
   running.add(`p${id}`)
   try {
     const meta = await readMeta(id)
-    if (!meta || meta.done > 0) return
-    const selfie = await getFile(id, 'in.jpg')
-    const full = await portrait(selfie, meta.style, 0)
-    await putFile(id, 'r0.webp', full)
-    await putFile(id, 'w0.jpg', await watermark(full))
-    await patchMeta(id, { done: 1, working: null, error: null })
+    if (!meta) return
+    const selfies = await selfiesOf(id, meta)
+    const todo = []
+    for (const s of SIDS) if (!(await hasFile(id, `w-${s}.jpg`))) todo.push(s)
+    const res = await pool(todo.map(s => async () => putFile(id, `w-${s}.jpg`, await watermark(await portrait(selfies, s, 0, PREVIEW_QUALITY)))), 3)
+    res.forEach((r, k) => { if (!r.ok) console.error('[preview]', id, todo[k], r.e?.message ?? r.e) })
+    let any = false
+    for (const s of SIDS) if (await hasFile(id, `w-${s}.jpg`)) any = true
+    await patchMeta(id, { working: null, error: any ? null : 'preview' })
   } catch (e) {
     console.error('[preview]', id, e?.message ?? e)
     await patchMeta(id, { working: null, error: 'preview' })
   } finally { running.delete(`p${id}`) }
+}
+
+/** Dateien des Pakets in fester Reihenfolge: r-<stil>-<n>.webp */
+function planFiles(paid) {
+  const plan = PLANS[paid.plan] || PLANS.basis
+  const styles = plan.allStyles ? SIDS : [STYLES[paid.style] ? paid.style : SIDS[0]]
+  const files = []
+  for (let v = 0; v < plan.perStyle; v++) for (const s of styles) files.push({ style: s, v, name: `r-${s}-${v}` })
+  return files
 }
 
 async function runRest(id) {
@@ -43,14 +69,13 @@ async function runRest(id) {
   try {
     const meta = await readMeta(id)
     if (!meta?.paid) return
-    const selfie = await getFile(id, 'in.jpg')
+    const selfies = await selfiesOf(id, meta)
+    const files = planFiles(meta.paid)
     const missing = []
-    for (let v = 0; v < PRICE.count; v++) if (!(await getFile(id, `r${v}.webp`))) missing.push(v)
-    const made = await Promise.allSettled(missing.map(async v => putFile(id, `r${v}.webp`, await portrait(selfie, meta.style, v))))
-    let done = 0
-    for (let v = 0; v < PRICE.count; v++) if (await getFile(id, `r${v}.webp`)) done = v + 1; else break
-    const failed = made.some(m => m.status === 'rejected')
-    await patchMeta(id, { done, working: null, error: failed ? 'rest' : null })
+    for (const f of files) if (!(await hasFile(id, `${f.name}.webp`))) missing.push(f)
+    const res = await pool(missing.map(f => async () => putFile(id, `${f.name}.webp`, await portrait(selfies, f.style, f.v, 'high'))), 4)
+    res.forEach((r, k) => { if (!r.ok) console.error('[rest]', id, missing[k].name, r.e?.message ?? r.e) })
+    await patchMeta(id, { working: null, error: res.some(r => !r.ok) ? 'rest' : null })
   } catch (e) {
     console.error('[rest]', id, e?.message ?? e)
     await patchMeta(id, { working: null, error: 'rest' })
@@ -71,19 +96,23 @@ app.use('/fonts/*', serveStatic({ root: './public', onFound: (_p, c) => c.header
 app.use('/*', serveStatic({ root: './public' }))
 
 // ---- API ----
+const okSize = f => f instanceof File && f.size >= 10_000 && f.size <= 4_000_000
+
 app.post('/api/start', async c => {
-  const body = await c.req.parseBody().catch(() => ({}))
-  const file = body.photo
-  const style = String(body.style || 'hell')
-  if (!(file instanceof File) || file.size < 10_000 || file.size > 4_000_000) return c.json({ error: 'photo' }, 400)
-  if (!STYLES[style]) return c.json({ error: 'style' }, 400)
+  const body = await c.req.parseBody({ all: true }).catch(() => ({}))
+  const file = Array.isArray(body.photo) ? body.photo[0] : body.photo
+  const extra = [body.extra].flat().filter(okSize).slice(0, 2)
+  if (!okSize(file)) return c.json({ error: 'photo' }, 400)
   if (String(body.ok) !== '1') return c.json({ error: 'consent' }, 400)
   if (!(await takePreview(hashIp(ipOf(c))))) return c.json({ error: 'limit' }, 429)
-  let selfie
-  try { selfie = await normalize(Buffer.from(await file.arrayBuffer())) } catch { return c.json({ error: 'photo' }, 400) }
+  const ins = []
+  try {
+    ins.push(await normalize(Buffer.from(await file.arrayBuffer())))
+    for (const f of extra) { try { ins.push(await normalize(Buffer.from(await f.arrayBuffer()))) } catch { /* ein unlesbares Zusatz-Selfie überspringen */ } }
+  } catch { return c.json({ error: 'photo' }, 400) }
   const id = newId()
-  await putFile(id, 'in.jpg', selfie)
-  await writeMeta({ id, created: new Date().toISOString(), style, done: 0, working: 'preview', error: null })
+  for (let i = 0; i < ins.length; i++) await putFile(id, i ? `in${i + 1}.jpg` : 'in.jpg', ins[i])
+  await writeMeta({ id, v: 2, created: new Date().toISOString(), selfies: ins.length, working: 'preview', error: null })
   runPreview(id)
   return c.json({ id })
 })
@@ -93,34 +122,41 @@ app.get('/api/status', async c => {
   const k = c.req.query('k') || ''
   if (!ID.test(id)) return c.json({ error: 'id' }, 400)
   const meta = await readMeta(id)
-  if (!meta) return c.json({ error: 'gone' }, 404)
+  if (!meta || meta.v !== 2) return c.json({ error: 'gone' }, 404)
   const paid = Boolean(meta.paid && k && meta.paid.key === k)
+  const previews = []
+  for (const s of SIDS) if (await hasFile(id, `w-${s}.jpg`)) previews.push({ style: s, name: STYLES[s].name, src: `/api/img/${id}/w-${s}` })
+  const photos = []
+  let total = 0
+  if (paid) {
+    // auf der Seite nach Stil gruppiert (erstellt werden sie abwechselnd, damit jeder Stil früh Fotos hat)
+    const files = planFiles(meta.paid).sort((x, y) => SIDS.indexOf(x.style) - SIDS.indexOf(y.style) || x.v - y.v)
+    total = files.length
+    for (const f of files) if (await hasFile(id, `${f.name}.webp`)) photos.push({ style: f.style, name: STYLES[f.style].name, src: `/api/img/${id}/${f.name}?k=${k}` })
+  }
   c.header('cache-control', 'no-store')
-  return c.json({
-    style: meta.style,
-    preview: meta.done > 0 ? `/api/img/${id}/w0` : null,
-    working: Boolean(meta.working),
-    error: meta.error || null,
-    paid,
-    photos: paid ? Array.from({ length: meta.done }, (_, i) => `/api/img/${id}/r${i}?k=${k}`) : [],
-    total: PRICE.count,
-  })
+  return c.json({ previews, working: Boolean(meta.working), error: meta.error || null, paid, plan: paid ? meta.paid.plan : null, photos, total })
 })
 
+const IMG = /^(w-(hell|buero|dunkel)|r-(hell|buero|dunkel)-[0-7])$/
 app.get('/api/img/:id/:name', async c => {
   const { id, name } = c.req.param()
-  if (!ID.test(id) || !/^(w0|r[0-3])$/.test(name)) return c.notFound()
-  if (name.startsWith('r')) {
+  if (!ID.test(id) || !IMG.test(name)) return c.notFound()
+  const full = name.startsWith('r')
+  if (full) {
     const meta = await readMeta(id)
     if (!meta?.paid || meta.paid.key !== c.req.query('k')) return c.text('forbidden', 403)
   }
-  const file = await getFile(id, name === 'w0' ? 'w0.jpg' : `${name}.webp`)
+  const file = await getFile(id, full ? `${name}.webp` : `${name}.jpg`)
   if (!file) return c.notFound()
-  const crop = name.startsWith('r') && ['cv', 'sq'].includes(c.req.query('crop')) ? c.req.query('crop') : ''
-  const jpg = name.startsWith('r') && (c.req.query('fmt') === 'jpg' || !!crop)
+  const crop = full && ['cv', 'sq'].includes(c.req.query('crop')) ? c.req.query('crop') : ''
+  const jpg = full && (c.req.query('fmt') === 'jpg' || !!crop)
   const out = crop ? await cropJpeg(file, crop) : jpg ? await toJpeg(file) : file
-  const headers = { 'content-type': name === 'w0' || jpg ? 'image/jpeg' : 'image/webp', 'cache-control': 'private, max-age=3600' }
-  if (c.req.query('dl') === '1') headers['content-disposition'] = `attachment; filename="Bewerbungsfoto-${Number(name.slice(1)) + 1}${crop === 'cv' ? '-Lebenslauf' : crop === 'sq' ? '-quadratisch' : ''}.${jpg ? 'jpg' : 'webp'}"`
+  const headers = { 'content-type': !full || jpg ? 'image/jpeg' : 'image/webp', 'cache-control': 'private, max-age=3600' }
+  if (full && c.req.query('dl') === '1') {
+    const [, st, n] = name.split('-')
+    headers['content-disposition'] = `attachment; filename="Bewerbungsfoto-${st}-${Number(n) + 1}${crop === 'cv' ? '-Lebenslauf' : crop === 'sq' ? '-quadratisch' : ''}.${jpg ? 'jpg' : 'webp'}"`
+  }
   return c.body(out, 200, headers)
 })
 
@@ -128,11 +164,20 @@ app.get('/api/img/:id/:name', async c => {
 app.post('/api/checkout', async c => {
   const body = await c.req.json().catch(() => ({}))
   const id = String(body.id || '')
+  const plan = PLANS[String(body.plan || '')]
+  const style = String(body.style || '')
   if (!ID.test(id)) return c.json({ error: 'id' }, 400)
+  if (!plan) return c.json({ error: 'plan' }, 400)
+  if (!plan.allStyles && !STYLES[style]) return c.json({ error: 'style' }, 400)
   if (body.ok !== true) return c.json({ error: 'consent' }, 400)
   const meta = await readMeta(id)
-  if (!meta || meta.done < 1) return c.json({ error: 'not_ready' }, 409)
+  if (!meta || meta.v !== 2) return c.json({ error: 'gone' }, 404)
+  let any = false
+  for (const s of SIDS) if (await hasFile(id, `w-${s}.jpg`)) any = true
+  if (!any) return c.json({ error: 'not_ready' }, 409)
   const origin = originOf(c)
+  const what = plan.allStyles ? `Alle 3 Stile (${SIDS.map(s => STYLES[s].name).join(', ')}).` : `Stil: ${STYLES[style].name}.`
+  const md = { purpose: 'foto', foto_id: id, plan: plan.id, style: plan.allStyles ? '' : style }
   let session
   try {
     session = await stripe().checkout.sessions.create({
@@ -143,13 +188,13 @@ app.post('/api/checkout', async c => {
         quantity: 1,
         price_data: {
           currency: PRICE.currency,
-          unit_amount: PRICE.cents,
-          product_data: { name: `${PRICE.count} KI-Bewerbungsfotos`, description: `Stil: ${STYLES[meta.style].name}. Hochauflösend, ohne Wasserzeichen, sofort zum Download.` },
+          unit_amount: plan.cents,
+          product_data: { name: `${plan.name}: ${plan.count} KI-Bewerbungsfotos`, description: `${what} Hochauflösend, ohne Wasserzeichen, sofort zum Download.` },
         },
       }],
-      metadata: { purpose: 'foto', foto_id: id },
-      payment_intent_data: { metadata: { purpose: 'foto', foto_id: id }, statement_descriptor_suffix: 'BEWERBFOTO' },
-      custom_text: { submit: { message: 'Ihre 4 Fotos werden direkt nach der Zahlung erstellt und auf der Seite zum Download bereitgestellt.' } },
+      metadata: md,
+      payment_intent_data: { metadata: md, statement_descriptor_suffix: 'BEWERBFOTO' },
+      custom_text: { submit: { message: `Ihre ${plan.count} Fotos werden direkt nach der Zahlung erstellt und auf der Seite zum Download bereitgestellt.` } },
       success_url: `${origin}/?id=${id}&s={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/?id=${id}`,
     })
@@ -160,25 +205,28 @@ app.post('/api/checkout', async c => {
   return c.json({ url: session.url })
 })
 
-// Rückkehr von Stripe: Zahlung prüfen, Download-Schlüssel geben, Fotos 2–4 erstellen (bei jedem Aufruf fortgesetzt)
+// Rückkehr von Stripe: Zahlung prüfen, Download-Schlüssel geben, Fotos des Pakets erstellen (bei jedem Aufruf fortgesetzt)
 app.post('/api/claim', async c => {
   const body = await c.req.json().catch(() => ({}))
   const id = String(body.id || '')
   const s = String(body.s || '')
   if (!ID.test(id) || !/^cs_(test|live)_[A-Za-z0-9]+$/.test(s)) return c.json({ error: 'bad' }, 400)
   const meta = await readMeta(id)
-  if (!meta) return c.json({ error: 'gone' }, 404)
+  if (!meta || meta.v !== 2) return c.json({ error: 'gone' }, 404)
   if (meta.paid) {
     if (meta.paid.session !== s) return c.json({ error: 'other' }, 403)
-    if (meta.done < PRICE.count) { await patchMeta(id, { working: 'rest', error: null }); runRest(id) }
+    let missing = false
+    for (const f of planFiles(meta.paid)) if (!(await hasFile(id, `${f.name}.webp`))) missing = true
+    if (missing) { await patchMeta(id, { working: 'rest', error: null }); runRest(id) }
     return c.json({ key: meta.paid.key })
   }
   let session
   try { session = await stripe().checkout.sessions.retrieve(s) } catch (e) { console.error('[claim]', e?.message ?? e); return c.json({ error: 'payments' }, 503) }
   if (session.payment_status !== 'paid' || session.metadata?.foto_id !== id) return c.json({ error: 'unpaid' }, 402)
+  const plan = PLANS[session.metadata?.plan] || PLANS.basis
   const key = newKey()
-  await patchMeta(id, { paid: { session: s, key, at: new Date().toISOString(), email: session.customer_details?.email ?? null }, working: 'rest', error: null })
-  console.log('[paid]', id, session.amount_total, session.currency)
+  await patchMeta(id, { paid: { session: s, key, plan: plan.id, style: session.metadata?.style || null, at: new Date().toISOString(), email: session.customer_details?.email ?? null }, working: 'rest', error: null })
+  console.log('[paid]', id, plan.id, session.amount_total, session.currency)
   runRest(id)
   return c.json({ key })
 })

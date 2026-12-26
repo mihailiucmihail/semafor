@@ -1,4 +1,4 @@
-// Ablauf im Browser: Selfie → Vorschau (Status abfragen) → Stripe → 4 Fotos.
+// Ablauf im Browser: Selfie (+ bis zu 2 weitere) → drei Vorschauen (Status abfragen) → Paket wählen → Stripe → Fotos.
 (() => {
   const $ = s => document.querySelector(s)
   const ERR = {
@@ -6,6 +6,7 @@
     limit: 'Sie haben heute schon mehrere Vorschauen erstellt. Bitte versuchen Sie es morgen wieder.',
     consent: 'Bitte bestätigen Sie die Datenschutzhinweise.',
     preview: 'Die Vorschau konnte nicht erstellt werden. Bitte versuchen Sie es mit einem anderen Selfie.',
+    style: 'Bitte tippen Sie auf Ihren Lieblingsstil.',
     payments: 'Die Zahlung ist gerade nicht verfügbar. Bitte versuchen Sie es in ein paar Minuten erneut.',
     net: 'Keine Verbindung. Bitte prüfen Sie Ihr Internet und versuchen Sie es erneut.',
     nofile: 'Bitte wählen Sie zuerst ein Selfie aus.',
@@ -13,10 +14,14 @@
     unpaid: 'Wir konnten die Zahlung noch nicht bestätigen. Bitte laden Sie die Seite in einer Minute neu.',
     rest: 'Ein Foto konnte nicht erstellt werden. Laden Sie die Seite neu – wir versuchen es erneut.',
   }
-  let file = null, id = null, key = null, timer = null
+  const NAMES = { hell: 'Klassisch hell', buero: 'Modernes Büro', dunkel: 'Elegant dunkel' }
+  const PLANS = { basis: '9,99 €', komplett: '14,99 €', pro: '19,99 €' }
+  let file = null, extra = [], id = null, key = null, timer = null, phase = null, fav = null
 
-  const show = phase => {
-    document.querySelectorAll('[data-phase]').forEach(el => { el.hidden = el.dataset.phase !== phase })
+  const show = next => {
+    if (next === phase) return
+    phase = next
+    document.querySelectorAll('[data-phase]').forEach(el => { el.hidden = el.dataset.phase !== next })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const err = (phase, msg) => {
@@ -54,10 +59,25 @@
     }
   }
 
-  // Stil-Auswahl hervorheben
-  document.querySelectorAll('.bf-style input').forEach(r => r.addEventListener('change', () => {
-    document.querySelectorAll('.bf-style').forEach(l => l.classList.toggle('on', l.querySelector('input').checked))
-  }))
+  // weitere Selfies (optional, höchstens 2)
+  $('#extra').addEventListener('change', e => {
+    extra = [...(e.target.files || [])].slice(0, 2)
+    const th = $('#extra-th')
+    th.querySelectorAll('img').forEach(i => URL.revokeObjectURL(i.src))
+    th.innerHTML = ''
+    for (const f of extra) { const i = document.createElement('img'); i.src = URL.createObjectURL(f); i.alt = 'Weiteres Selfie'; th.append(i) }
+    th.hidden = !extra.length
+    $('#extra-t').textContent = extra.length ? `${extra.length} weitere${extra.length > 1 ? '' : 's'} Selfie${extra.length > 1 ? 's' : ''} gewählt – ändern` : 'Weitere Selfies hinzufügen'
+  })
+
+  // Paket wählen: Rahmen, Preis im Knopf
+  const planOf = () => document.querySelector('#plans input:checked')?.value || 'komplett'
+  const syncPlan = () => {
+    document.querySelectorAll('#plans .bf-plan').forEach(l => l.classList.toggle('on', l.querySelector('input').checked))
+    $('#pay').textContent = `Jetzt für ${PLANS[planOf()]} freischalten`
+    document.querySelectorAll('.bf-plan-fav').forEach(el => { el.textContent = fav ? `im Stil „${NAMES[fav]}“` : 'im Stil Ihrer Wahl' })
+  }
+  document.querySelectorAll('#plans input').forEach(r => r.addEventListener('change', () => { syncPlan(); err('preview', '') }))
 
   // Selfie wählen
   $('#file').addEventListener('change', e => {
@@ -93,9 +113,9 @@
       if (s.paid) {
         show('paid'); paint(s)
         if (s.photos.length < s.total && s.working) timer = setTimeout(check, 4000)
-      } else if (s.preview) {
-        $('#preview').src = s.preview
-        show('preview')
+      } else if (s.previews?.length) {
+        show('preview'); previews(s)
+        if (s.working) timer = setTimeout(check, 3000)
       } else if (s.error) {
         show('form'); err('form', ERR[s.error] || ERR.preview)
       } else {
@@ -103,6 +123,45 @@
         timer = setTimeout(check, 3000)
       }
     } catch { timer = setTimeout(check, 5000) }
+  }
+
+  // drei Vorschauen: fertige als Bild, laufende als Platzhalter; Antippen wählt den Lieblingsstil
+  function previews(s) {
+    const have = Object.fromEntries(s.previews.map(p => [p.style, p.src]))
+    if (!fav || !have[fav]) fav = s.previews[0].style
+    const box = $('#prevs')
+    for (const st of Object.keys(NAMES)) {
+      let fig = box.querySelector(`[data-st="${st}"]`)
+      if (!fig) {
+        fig = document.createElement('label')
+        fig.className = 'bf-prev'
+        fig.dataset.st = st
+        fig.innerHTML = `<input type="radio" name="fav" value="${st}"><span class="ph"></span><span class="cap"><span>${NAMES[st]}</span><span class="fav">Favorit</span></span>`
+        fig.querySelector('input').addEventListener('change', () => { fav = st; mark(); err('preview', '') })
+        box.append(fig)
+      }
+      const ph = fig.querySelector('.ph')
+      if (have[st] && ph) {
+        const img = document.createElement('img')
+        img.src = have[st]
+        img.alt = `Vorschau ${NAMES[st]} mit Wasserzeichen`
+        ph.replaceWith(img)
+      }
+      const input = fig.querySelector('input')
+      input.disabled = !have[st]
+      fig.classList.toggle('fail', !have[st] && !s.working)
+      if (!have[st] && !s.working && ph) ph.style.animation = 'none'
+    }
+    $('#prev-note').hidden = !(s.working && s.previews.length < 3)
+    mark()
+  }
+  const mark = () => {
+    document.querySelectorAll('.bf-prev').forEach(f => {
+      const on = f.dataset.st === fav
+      f.classList.toggle('on', on)
+      f.querySelector('input').checked = on
+    })
+    syncPlan()
   }
 
   function paint(s) {
@@ -113,14 +172,25 @@
       : 'Das dauert ein bis zwei Minuten. Bitte lassen Sie diese Seite geöffnet. Die fertigen Fotos erscheinen hier.'
     const grid = $('#grid')
     grid.innerHTML = ''
+    let last = null
+    const multi = new Set(s.photos.map(p => p.style)).size > 1 || s.plan !== 'basis'
     for (let i = 0; i < s.total; i++) {
-      const src = s.photos[i]
+      const ph = s.photos[i]
+      const src = ph?.src
+      if (ph && multi && ph.style !== last) {
+        last = ph.style
+        const h = document.createElement('h2')
+        h.className = 'bf-grp'
+        h.textContent = ph.name
+        grid.append(h)
+      }
       if (src) {
         const fig = document.createElement('figure')
         fig.className = 'bf-frame'
         const img = document.createElement('img')
         img.src = src
-        img.alt = `Bewerbungsfoto ${i + 1}`
+        img.alt = `Bewerbungsfoto ${i + 1} (${ph.name})`
+        img.loading = 'lazy'
         const links = document.createElement('div')
         links.className = 'bf-dls'
         for (const [q, t] of [['fmt=jpg', 'Original 2:3'], ['crop=cv', 'Lebenslauf'], ['crop=sq', 'Quadratisch']]) {
@@ -153,7 +223,7 @@
     try {
       const fd = new FormData()
       fd.append('photo', await shrink(file), 'selfie.jpg')
-      fd.append('style', document.querySelector('.bf-style input:checked')?.value || 'hell')
+      for (const [i, f] of extra.entries()) fd.append('extra', await shrink(f), `selfie${i + 2}.jpg`)
       fd.append('ok', '1')
       const r = await fetch('/api/start', { method: 'POST', body: fd })
       const d = await r.json()
@@ -166,17 +236,18 @@
   })
 
   $('#pay').addEventListener('click', async () => {
+    if (planOf() === 'basis' && !fav) { err('preview', ERR.style); return }
     if (!$('#wave').checked) { err('preview', ERR.wave); return }
     const btn = $('#pay')
     const label = btn.textContent
     btn.disabled = true; btn.textContent = 'Einen Moment …'
     err('preview', '')
     try {
-      const r = await fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, ok: true }) })
+      const r = await fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, ok: true, plan: planOf(), style: fav }) })
       const d = await r.json()
       if (d.url) { location.href = d.url; return }
       err('preview', ERR[d.error] || ERR.payments)
-    } catch { err('preview', ERR.net) } finally { btn.disabled = false; btn.textContent = label }
+    } catch { err('preview', ERR.net) } finally { btn.disabled = false; btn.textContent = label; syncPlan() }
   })
 
   $('#again').addEventListener('click', () => { location.href = '/' })
