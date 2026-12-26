@@ -2,6 +2,7 @@
 // dann ein Paket über Stripe (Konto MG Store): Basis, Komplett oder Pro (lib/gen.js PLANS). Siehe README.md.
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
+import { crc32 } from 'node:zlib'
 import { Hono } from 'hono'
 import Stripe from 'stripe'
 import { PLANS, PREVIEW_QUALITY, PRICE, STYLES, normalize, portrait, toJpeg, cropJpeg, watermark } from './lib/gen.js'
@@ -135,7 +136,8 @@ app.get('/api/status', async c => {
     for (const f of files) if (await hasFile(id, `${f.name}.webp`)) photos.push({ style: f.style, name: STYLES[f.style].name, src: `/api/img/${id}/${f.name}?k=${k}` })
   }
   c.header('cache-control', 'no-store')
-  return c.json({ previews, working: Boolean(meta.working), error: meta.error || null, paid, plan: paid ? meta.paid.plan : null, photos, total })
+  const until = new Date(Date.parse(meta.created) + 7 * 864e5).toISOString()
+  return c.json({ previews, working: Boolean(meta.working), error: meta.error || null, paid, plan: paid ? meta.paid.plan : null, photos, total, until })
 })
 
 const IMG = /^(w-(hell|buero|dunkel)|r-(hell|buero|dunkel)-[0-7])$/
@@ -158,6 +160,41 @@ app.get('/api/img/:id/:name', async c => {
     headers['content-disposition'] = `attachment; filename="Bewerbungsfoto-${st}-${Number(n) + 1}${crop === 'cv' ? '-Lebenslauf' : crop === 'sq' ? '-quadratisch' : ''}.${jpg ? 'jpg' : 'webp'}"`
   }
   return c.body(out, 200, headers)
+})
+
+/** einfaches ZIP ohne Kompression (JPEG ist schon komprimiert) */
+function zipOf(entries) {
+  const parts = [], dir = []
+  let off = 0
+  for (const { name, data } of entries) {
+    const n = Buffer.from(name), crc = crc32(data)
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt16LE(0x21, 12); h.writeUInt32LE(crc, 14); h.writeUInt32LE(data.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(n.length, 26)
+    const d = Buffer.alloc(46); d.writeUInt32LE(0x02014b50, 0); d.writeUInt16LE(20, 4); d.writeUInt16LE(20, 6); d.writeUInt16LE(0x0800, 8); d.writeUInt16LE(0x21, 14); d.writeUInt32LE(crc, 16); d.writeUInt32LE(data.length, 20); d.writeUInt32LE(data.length, 24); d.writeUInt16LE(n.length, 28); d.writeUInt32LE(off, 42)
+    parts.push(h, n, data); dir.push(d, n); off += 30 + n.length + data.length
+  }
+  const cd = Buffer.concat(dir), e = Buffer.alloc(22)
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(entries.length, 8); e.writeUInt16LE(entries.length, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16)
+  return Buffer.concat([...parts, cd, e])
+}
+
+// alle fertigen Fotos des Pakets, jedes in 3 Formaten, als ein ZIP
+app.get('/api/zip/:id', async c => {
+  const id = c.req.param('id')
+  if (!ID.test(id)) return c.notFound()
+  const meta = await readMeta(id)
+  if (!meta?.paid || meta.paid.key !== c.req.query('k')) return c.text('forbidden', 403)
+  const entries = []
+  const files = planFiles(meta.paid).sort((x, y) => SIDS.indexOf(x.style) - SIDS.indexOf(y.style) || x.v - y.v)
+  for (const f of files) {
+    const file = await getFile(id, `${f.name}.webp`)
+    if (!file) continue
+    const base = `Bewerbungsfoto-${f.style}-${f.v + 1}`
+    entries.push({ name: `Original/${base}.jpg`, data: await toJpeg(file) })
+    entries.push({ name: `Lebenslauf-35x45/${base}-Lebenslauf.jpg`, data: await cropJpeg(file, 'cv') })
+    entries.push({ name: `LinkedIn-Xing/${base}-quadratisch.jpg`, data: await cropJpeg(file, 'sq') })
+  }
+  if (!entries.length) return c.notFound()
+  return c.body(zipOf(entries), 200, { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="Bewerbungsfotos.zip"', 'cache-control': 'private, no-store' })
 })
 
 // Zahlung: der Kunde hat vorher der sofortigen Ausführung zugestimmt (§ 356 Abs. 5 BGB)
@@ -189,12 +226,12 @@ app.post('/api/checkout', async c => {
         price_data: {
           currency: PRICE.currency,
           unit_amount: plan.cents,
-          product_data: { name: `${plan.name}: ${plan.count} KI-Bewerbungsfotos`, description: `${what} Hochauflösend, ohne Wasserzeichen, sofort zum Download.` },
+          product_data: { name: `${plan.name}: ${plan.count} KI-Bewerbungsfotos`, description: `${what} 1024 × 1536 Pixel, ohne Wasserzeichen, jedes in 3 Formaten. KI-generiert.` },
         },
       }],
       metadata: md,
       payment_intent_data: { metadata: md, statement_descriptor_suffix: 'BEWERBFOTO' },
-      custom_text: { submit: { message: `Ihre ${plan.count} Fotos werden direkt nach der Zahlung erstellt und auf der Seite zum Download bereitgestellt.` } },
+      custom_text: { submit: { message: `Sie haben verlangt, dass wir sofort nach der Zahlung mit der Erstellung beginnen; Ihr Widerrufsrecht erlischt damit. Ihre ${plan.count} Fotos stehen danach auf der Seite zum Download bereit.` } },
       success_url: `${origin}/?id=${id}&s={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/?id=${id}`,
     })

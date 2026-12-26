@@ -4,7 +4,11 @@
   const $ = s => document.querySelector(s)
   const $$ = s => [...document.querySelectorAll(s)]
   const ERR = {
-    photo: 'Dieses Bild können wir nicht verwenden. Bitte wählen Sie ein Foto aus Ihrer Galerie (max. 4 MB).',
+    photo: 'Dieses Bild konnten wir nicht öffnen. Bitte wählen Sie ein normales Handyfoto in voller Größe – keinen Screenshot und kein sehr kleines Bild.',
+    gone: 'Diese Vorschau ist nicht mehr verfügbar – nach 7 Tagen löschen wir alles. Laden Sie einfach ein neues Selfie hoch.',
+    not_ready: 'Bitte warten Sie, bis mindestens eine Vorschau fertig ist.',
+    style: 'Bitte tippen Sie oben auf den Stil, den Sie möchten.',
+    plan: 'Bitte wählen Sie ein Paket.',
     limit: 'Sie haben heute schon mehrere Vorschauen erstellt. Bitte versuchen Sie es morgen wieder.',
     consent: 'Bitte setzen Sie das Häkchen beim Datenschutz.',
     preview: 'Die Vorschau konnte nicht erstellt werden. Bitte versuchen Sie es mit einem anderen Selfie.',
@@ -12,7 +16,7 @@
     net: 'Keine Verbindung. Bitte prüfen Sie Ihr Internet und versuchen Sie es erneut.',
     wave: 'Bitte setzen Sie das Häkchen beim Widerrufsrecht.',
     unpaid: 'Wir konnten die Zahlung noch nicht bestätigen. Bitte laden Sie die Seite in einer Minute neu.',
-    rest: 'Ein Foto konnte nicht erstellt werden. Laden Sie die Seite neu – wir versuchen es erneut.',
+    rest: 'Ein Foto konnte nicht erstellt werden. Laden Sie die Seite neu – wir versuchen es erneut. Klappt es nicht, schreiben Sie an bewerbungsfoto@profbird.com.',
   }
   const NAMES = { hell: 'Klassisch hell', buero: 'Modernes Büro', dunkel: 'Elegant dunkel' }
   const PLANS = { basis: ['Basis', '9,99 €', '4 Fotos'], komplett: ['Komplett', '14,99 €', '12 Fotos · alle 3 Stile'], pro: ['Pro', '19,99 €', '24 Fotos · alle 3 Stile'] }
@@ -51,6 +55,24 @@
     } catch { return f }
   }
 
+  // grobe Prüfung im Browser: warnt nur, blockiert nie
+  async function quality(f) {
+    try {
+      const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' })
+      const short = Math.min(bmp.width, bmp.height)
+      const c = document.createElement('canvas'); c.width = 64; c.height = 64
+      const x = c.getContext('2d'); x.drawImage(bmp, 0, 0, 64, 64)
+      const d = x.getImageData(0, 0, 64, 64).data
+      let sum = 0, dark = 0
+      for (let i = 0; i < d.length; i += 4) { const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; sum += y; if (y < 40) dark++ }
+      const mean = sum / 4096
+      if (short < 500) return ['warn', 'Das Foto ist recht klein. Ein Selfie in voller Größe wird schärfer.']
+      if (mean < 70 || dark > 2200) return ['warn', 'Das Foto wirkt dunkel. Am Fenster bei Tageslicht wird das Ergebnis deutlich besser.']
+      if (mean > 215) return ['warn', 'Das Foto wirkt sehr hell. Etwas weniger direktes Licht wird besser.']
+      return ['ok', 'Sieht gut aus. Sie können starten.']
+    } catch { return null }
+  }
+
   $('#file').addEventListener('change', e => {
     const f = e.target.files?.[0]
     if (!f) return
@@ -61,6 +83,8 @@
     $('#up-empty').hidden = true
     $('#up-chosen').hidden = false
     err($('#form-err'), '')
+    const qc = $('#qc'); qc.hidden = true
+    quality(f).then(r => { if (!r || file !== f) return; qc.textContent = r[1]; qc.className = `qc ${r[0]}`; qc.hidden = false })
     if (phase !== 'form') show('form')
     // die Karte so zeigen, dass der Knopf sichtbar ist
     requestAnimationFrame(() => $('#form').scrollIntoView({ block: 'start', behavior: 'smooth' }))
@@ -73,7 +97,7 @@
     th.querySelectorAll('img').forEach(i => URL.revokeObjectURL(i.src))
     th.innerHTML = ''
     for (const f of extra) { const i = document.createElement('img'); i.src = URL.createObjectURL(f); i.alt = 'Weiteres Selfie'; th.append(i) }
-    $('#extra-t').textContent = extra.length ? `${extra.length} weitere${extra.length > 1 ? '' : 's'} Selfie${extra.length > 1 ? 's' : ''} – ändern` : '+ 1–2 weitere Selfies hinzufügen (optional)'
+    $('#extra-t').textContent = extra.length ? `${extra.length} weitere${extra.length > 1 ? '' : 's'} Selfie${extra.length > 1 ? 's' : ''} – ändern` : '+ 1–2 weitere Selfies (optional)'
   })
 
   $('#form').addEventListener('submit', async e => {
@@ -148,7 +172,17 @@
       : (n ? `${n} von 3 fertig …` : 'Ihre Vorschauen werden erstellt – etwa eine Minute.')
     $('#prog i').style.setProperty('--p', `${done ? 100 : Math.max(8, Math.min(92, n * 30 + polls * 3))}%`)
     $('#pay').disabled = !n
-    pick()
+    if (n) {
+      $('#prev-h').textContent = 'Erkennen Sie sich wieder?'
+      $('#prev-p').hidden = false; $('#wait-steps').hidden = true; $('#wm').hidden = false
+      const me = $('#me'), mi = $('#me-img')
+      if (file && !mi.src) mi.src = URL.createObjectURL(file)
+      me.hidden = !file
+      if (!file) $('#prev-p').textContent = 'Tippen Sie rechts auf einen Stil, um ihn groß zu sehen.'
+    }
+    $('#retry').hidden = !done || !n
+    $('#prog').hidden = done && n === 3
+    pick(); bar()
   }
   function pick() {
     for (const b of $$('.thumb')) {
@@ -160,8 +194,10 @@
       if (big.getAttribute('src') !== have[fav]) { big.src = have[fav]; big.alt = `Vorschau ${NAMES[fav]} mit Wasserzeichen` }
       big.hidden = false; $('#bigph').style.display = 'none'
       $('#biglbl').textContent = `Vorschau · ${NAMES[fav]}`
+      $('#hint').textContent = $(`.thumb[data-st=${fav}]`).dataset.hint || NAMES[fav]
     } else { big.hidden = true; $('#bigph').style.display = 'block'; $('#biglbl').textContent = '' }
-    $('[data-d=basis]').textContent = fav ? `4 Fotos im Stil „${NAMES[fav]}“ · 2,50 € pro Foto` : '4 Fotos · 1 Stil nach Wahl · 2,50 € pro Foto'
+    $('#biglbl').hidden = !$('#biglbl').textContent
+    $('[data-d=basis]').textContent = fav ? `4 Fotos im Stil „${NAMES[fav]}“ · 2,50\u00a0€ pro Foto` : '4 Fotos · 1 Stil nach Wahl · 2,50 € pro Foto'
     syncPlan()
   }
   $$('.thumb').forEach(b => b.addEventListener('click', () => { if (!have[b.dataset.st]) return; fav = b.dataset.st; pick(); $('#st3').classList.add('on') }))
@@ -173,7 +209,7 @@
     const [name, price, desc] = PLANS[planOf()]
     const label = `Weiter zur Zahlung · ${price}`
     if (!$('#pay').dataset.busy) $('#pay').textContent = label
-    $('#bar-btn').textContent = label
+    $('#bar-btn').textContent = Object.keys(have).length ? label : 'Paket wählen ↓'
     $('#bar-plan').textContent = name
     $('#bar-desc').textContent = planOf() === 'basis' && fav ? `4 Fotos · ${NAMES[fav]}` : desc
     const bi = $('#bar-img'); if (fav && have[fav]) bi.src = have[fav]; bi.hidden = !(fav && have[fav])
@@ -192,7 +228,8 @@
       err($('#pay-err'), ERR[d.error] || ERR.payments)
     } catch { err($('#pay-err'), ERR.net) } finally { btn.disabled = false; delete btn.dataset.busy; syncPlan() }
   })
-  $('#bar-btn').addEventListener('click', () => $('#pay').click())
+  $('#bar-btn').addEventListener('click', () => { if (vis.pkgs || !Object.keys(have).length) $('#pay').click(); else $('#pkgs').scrollIntoView({ block: 'start', behavior: 'smooth' }) })
+  $('#retry-b').addEventListener('click', () => { store.set(null); history.replaceState(null, '', '/'); clearTimeout(timer); show('form'); $('#up-empty').hidden = !!file; $('#up-chosen').hidden = !file; requestAnimationFrame(() => { $('#form').scrollIntoView({ block: 'start' }); if (file) $('#extra').click(); else $('#file').click() }) })
   $('#again').addEventListener('click', () => { store.set(null); location.href = '/' })
 
   // ---------- nach der Zahlung ----------
@@ -200,8 +237,12 @@
     const done = s.photos.length >= s.total
     $('#done-h').textContent = done ? 'Ihre Bewerbungsfotos sind fertig.' : 'Danke! Ihre Fotos werden erstellt …'
     $('#done-lead').textContent = done
-      ? 'Laden Sie Ihre Fotos jetzt herunter. Sie bleiben 7 Tage unter dieser Adresse verfügbar.'
-      : `${s.photos.length} von ${s.total} fertig. Das dauert ein bis zwei Minuten. Bitte lassen Sie diese Seite geöffnet.`
+      ? 'Laden Sie Ihre Fotos jetzt herunter – am einfachsten alle auf einmal als ZIP.'
+      : `${s.photos.length} von ${s.total} fertig. Das dauert nur wenige Minuten. Bitte lassen Sie diese Seite offen.`
+    if (s.until) $('#until').textContent = `Verfügbar bis ${new Date(s.until).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}.`
+    $('#zipp').hidden = !s.photos.length
+    $('#zip').href = `/api/zip/${id}?k=${key}`
+    $('#zip').textContent = done ? 'Alle Fotos herunterladen (ZIP)' : `${s.photos.length} fertige Fotos herunterladen (ZIP)`
     const grid = $('#grid')
     grid.innerHTML = ''
     let last = null
@@ -217,7 +258,7 @@
       if (ph) {
         const img = document.createElement('img'); img.src = ph.src; img.alt = `Bewerbungsfoto ${i + 1} (${ph.name})`; img.loading = 'lazy'
         const dls = document.createElement('div'); dls.className = 'dls'
-        for (const [q, t, main] of [['fmt=jpg', 'Herunterladen', 1], ['crop=cv', 'Lebenslauf 35 × 45'], ['crop=sq', 'Quadratisch']]) {
+        for (const [q, t, main] of [['fmt=jpg', 'Original', 1], ['crop=cv', 'Lebenslauf 35 × 45'], ['crop=sq', 'LinkedIn & Xing']]) {
           const a = document.createElement('a'); a.className = main ? 'dl main' : 'dl'; a.href = `${ph.src}&${q}&dl=1`; a.setAttribute('download', ''); a.textContent = t; dls.append(a)
         }
         fig.append(img, dls)
@@ -228,18 +269,19 @@
   }
 
   // ---------- Leiste unten (Handy): immer der nächste Schritt ----------
-  const vis = { form: true, go: false, pay: false }
+  const vis = { form: true, go: false, pay: false, pkgs: false }
   const io = new IntersectionObserver(es => es.forEach(e => { vis[e.target.dataset.io] = e.isIntersecting }) || bar(), { threshold: 0.4 })
-  $('#form').dataset.io = 'form'; $('#go').dataset.io = 'go'; $('#pay').dataset.io = 'pay'
-  ;[$('#form'), $('#go'), $('#pay')].forEach(el => io.observe(el))
+  $('#form').dataset.io = 'form'; $('#go').dataset.io = 'go'; $('#pay').dataset.io = 'pay'; $('#pkgs').dataset.io = 'pkgs'
+  ;[$('#form'), $('#go'), $('#pay'), $('#pkgs')].forEach(el => io.observe(el))
   function bar() {
     const b = $('#bar')
     let mode = null
     if (phase === 'form') mode = file ? (vis.go ? null : 'go') : (vis.form ? null : 'pick')
-    else if (phase === 'preview') mode = vis.pay ? null : 'pay'
+    else if (phase === 'preview') mode = !Object.keys(have).length ? 'wait' : vis.pay ? null : 'pay'
     $('#bar-pick').hidden = mode !== 'pick'
     $('#bar-go').hidden = mode !== 'go'
     $('#bar-pay').hidden = mode !== 'pay'
+    $('#bar-wait').hidden = mode !== 'wait'
     b.classList.toggle('on', !!mode)
     b.setAttribute('aria-hidden', mode ? 'false' : 'true')
   }
