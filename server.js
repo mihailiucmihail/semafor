@@ -6,7 +6,9 @@ import { crc32 } from 'node:zlib'
 import { Hono } from 'hono'
 import Stripe from 'stripe'
 import { PLANS, PREVIEW_QUALITY, PRICE, STYLES, normalize, portrait, toJpeg, cropJpeg, watermark } from './lib/gen.js'
-import { home, legal } from './lib/pages.js'
+import { home, legal, statsPage } from './lib/pages.js'
+import { count, days, isBot } from './lib/stats.js'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { ID, getFile, hasFile, hashIp, newId, newKey, patchMeta, prune, putFile, readMeta, takePreview, writeMeta } from './lib/store.js'
 
 const app = new Hono()
@@ -49,6 +51,7 @@ async function runPreview(id) {
     let any = false
     for (const s of SIDS) if (await hasFile(id, `w-${s}.jpg`)) any = true
     await patchMeta(id, { working: null, error: any ? null : 'preview' })
+    count(any ? 'preview_ok' : 'preview_fail')
   } catch (e) {
     console.error('[preview]', id, e?.message ?? e)
     await patchMeta(id, { working: null, error: 'preview' })
@@ -85,7 +88,37 @@ async function runRest(id) {
 
 // ---- Seiten ----
 app.get('/healthz', c => c.text('ok'))
-app.get('/', c => c.html(home(originOf(c))))
+app.get('/', c => {
+  const q = c.req.query()
+  if (!q.id && !isBot(c.req.header('user-agent'))) count('visit', { src: q.utm_source || q.fbclid ? (q.utm_source || 'facebook') : (c.req.header('referer') ? 'ref' : 'direct') })
+  return c.html(home(originOf(c)))
+})
+// Statistik für den Inhaber: /stats?k=<Schlüssel> (nur der SHA-256 des Schlüssels steht im Code)
+const STATS_HASH = 'c273ac6b54a1c6e0b36f7920434206e3f9a15b4a2d53cf7238d5ea7e553a56b5'
+const okKey = k => { const a = createHash('sha256').update(String(k || '')).digest(); const b = Buffer.from(STATS_HASH, 'hex'); return a.length === b.length && timingSafeEqual(a, b) }
+app.get('/stats', async c => {
+  if (!okKey(c.req.query('k'))) return c.notFound()
+  const orders = []
+  try {
+    const { readdir } = await import('node:fs/promises')
+    const { join } = await import('node:path')
+    const { DATA } = await import('./lib/store.js')
+    for (const id of await readdir(join(DATA, 'orders'))) {
+      const m = await readMeta(id); if (!m || m.v !== 2) continue
+      let pv = 0; for (const st of SIDS) if (await hasFile(id, `w-${st}.jpg`)) pv++
+      orders.push({ id, created: m.created, selfies: m.selfies, previews: pv, error: m.error, paid: m.paid ? { plan: m.paid.plan, at: m.paid.at } : null })
+    }
+  } catch { /* keine Bestellungen */ }
+  orders.sort((a, b) => (b.created || '').localeCompare(a.created || ''))
+  c.header('cache-control', 'no-store')
+  return c.html(statsPage(await days(30), orders.slice(0, 50)))
+})
+// Ereignisse aus dem Browser (nur pay_click)
+app.post('/api/ev', async c => {
+  const b = await c.req.json().catch(() => ({}))
+  if (b.e === 'pay_click' && !isBot(c.req.header('user-agent'))) count('pay_click', { plan: PLANS[b.plan] ? b.plan : '' })
+  return c.body(null, 204)
+})
 for (const doc of ['impressum', 'datenschutz', 'agb']) app.get(`/${doc}`, c => c.html(legal(doc, originOf(c))))
 app.get('/robots.txt', c => c.text(`User-agent: *\nAllow: /\nSitemap: ${originOf(c)}/sitemap.xml\n`))
 app.get('/sitemap.xml', c => {
@@ -115,6 +148,7 @@ app.post('/api/start', async c => {
   for (let i = 0; i < ins.length; i++) await putFile(id, i ? `in${i + 1}.jpg` : 'in.jpg', ins[i])
   await writeMeta({ id, v: 2, created: new Date().toISOString(), selfies: ins.length, working: 'preview', error: null })
   runPreview(id)
+  count('upload')
   return c.json({ id })
 })
 
@@ -239,6 +273,7 @@ app.post('/api/checkout', async c => {
     console.error('[checkout]', e?.message ?? e)
     return c.json({ error: 'payments' }, 503)
   }
+  count('checkout', { plan: plan.id })
   return c.json({ url: session.url })
 })
 
@@ -255,7 +290,7 @@ app.post('/api/claim', async c => {
     let missing = false
     for (const f of planFiles(meta.paid)) if (!(await hasFile(id, `${f.name}.webp`))) missing = true
     if (missing) { await patchMeta(id, { working: 'rest', error: null }); runRest(id) }
-    return c.json({ key: meta.paid.key })
+    return c.json({ key: meta.paid.key, plan: meta.paid.plan })
   }
   let session
   try { session = await stripe().checkout.sessions.retrieve(s) } catch (e) { console.error('[claim]', e?.message ?? e); return c.json({ error: 'payments' }, 503) }
@@ -264,8 +299,9 @@ app.post('/api/claim', async c => {
   const key = newKey()
   await patchMeta(id, { paid: { session: s, key, plan: plan.id, style: session.metadata?.style || null, at: new Date().toISOString(), email: session.customer_details?.email ?? null }, working: 'rest', error: null })
   console.log('[paid]', id, plan.id, session.amount_total, session.currency)
+  count('paid', { plan: plan.id, cents: session.amount_total || plan.cents })
   runRest(id)
-  return c.json({ key })
+  return c.json({ key, plan: plan.id })
 })
 
 // Aufräumen: alle 6 Stunden Bestellungen älter als 7 Tage löschen

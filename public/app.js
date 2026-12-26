@@ -21,6 +21,8 @@
   const NAMES = { hell: 'Klassisch hell', buero: 'Modernes Büro', dunkel: 'Elegant dunkel' }
   const PLANS = { basis: ['Basis', '9,99 €', '4 Fotos'], komplett: ['Komplett', '14,99 €', '12 Fotos · alle 3 Stile'], pro: ['Pro', '19,99 €', '24 Fotos · alle 3 Stile'] }
   const KEY = 'lb_id'
+  const track = (ga, fb, p = {}) => { try { window.gtag?.('event', ga, p) } catch {} try { fb && window.fbq?.('track', fb, p.value ? { value: p.value, currency: 'EUR' } : {}) } catch {} }
+  const VAL = { basis: 9.99, komplett: 14.99, pro: 19.99 }
   let file = null, extra = [], id = null, key = null, timer = null, phase = 'form', fav = null, have = {}, polls = 0
 
   const store = { get: () => { try { return localStorage.getItem(KEY) } catch { return null } }, set: v => { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY) } catch { /* privat */ } } }
@@ -120,6 +122,7 @@
       history.replaceState(null, '', `/?id=${id}`)
       have = {}; fav = null; polls = 0
       show('preview'); previews({ previews: [], working: true })
+      track('generate_lead', 'Lead')
       check()
     } catch { err($('#form-err'), ERR.net) } finally {
       btn.disabled = bgo.disabled = false
@@ -216,6 +219,7 @@
   $$('#plans input').forEach(r => r.addEventListener('change', () => { syncPlan(); $('#st3').classList.add('on'); err($('#pay-err'), '') }))
 
   $('#pay').addEventListener('click', async () => {
+    try { navigator.sendBeacon('/api/ev', new Blob([JSON.stringify({ e: 'pay_click', plan: planOf() })], { type: 'application/json' })) } catch {}
     if (!$('#wave').checked) { err($('#pay-err'), ERR.wave); flag($('#wave-l')); return }
     const btn = $('#pay')
     btn.disabled = true; btn.dataset.busy = '1'; btn.textContent = 'Einen Moment …'
@@ -223,7 +227,7 @@
     try {
       const r = await fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, ok: true, plan: planOf(), style: fav }) })
       const d = await r.json()
-      if (d.url) { location.href = d.url; return }
+      if (d.url) { track('begin_checkout', 'InitiateCheckout', { value: VAL[planOf()], currency: 'EUR', items: [{ item_name: planOf() }] }); setTimeout(() => { location.href = d.url }, 250); return }
       err($('#pay-err'), ERR[d.error] || ERR.payments)
     } catch { err($('#pay-err'), ERR.net) } finally { btn.disabled = false; delete btn.dataset.busy; syncPlan() }
   })
@@ -295,7 +299,14 @@
       show('paid')
       fetch('/api/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, s }) })
         .then(r => r.json())
-        .then(d => { if (d.key) key = d.key; else err($('#paid-err'), ERR.unpaid); check() })
+        .then(d => {
+          if (d.key) {
+            key = d.key
+            const once = `lb_buy_${id}`
+            try { if (!localStorage.getItem(once)) { localStorage.setItem(once, '1'); track('purchase', 'Purchase', { value: VAL[d.plan] || 14.99, currency: 'EUR', transaction_id: id }) } } catch {}
+          } else err($('#paid-err'), ERR.unpaid)
+          check()
+        })
         .catch(() => check())
     } else check()
   } else {
