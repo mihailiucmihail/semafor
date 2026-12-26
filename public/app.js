@@ -103,7 +103,6 @@
   $('#form').addEventListener('submit', async e => {
     e.preventDefault()
     if (!file) { $('#file').click(); return }
-    if (!$('#ok').checked) { err($('#form-err'), ERR.consent); flag($('#ok-l')); return }
     const btn = $('#go'), bgo = $('#bar-go')
     btn.disabled = bgo.disabled = true
     btn.textContent = bgo.textContent = 'Wird hochgeladen …'
