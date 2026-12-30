@@ -375,6 +375,7 @@
 .sm-auth-card{width:100%;max-width:440px;background:#fff;border:1px solid var(--line);border-radius:28px;padding:36px 32px;box-shadow:0 40px 80px -50px rgba(15,26,42,.4)}
 .sm-auth-card .sm-brand{margin-bottom:26px}
 .sm-auth-card h1{font-size:30px;letter-spacing:-.03em;font-weight:720;line-height:1.15}
+.sm-auth-card h1+form,.sm-auth-card h1+.sm-auth-err{margin-top:22px}
 .sm .sm-auth-note{margin:8px 0 22px;color:var(--ink2);font-size:15px}
 .sm-af{margin-bottom:16px}
 .sm-af label{display:block;font-size:14px;font-weight:600;margin:0 0 6px;color:var(--ink)}
