@@ -29,20 +29,20 @@ export default function Dashboard() {
   const d = useLoaderData<typeof loader>();
   const total = (d.c.red || 0) + (d.c.yellow || 0) + (d.c.green || 0);
   if (!d.stores.length) return (
-    <div className="card" style={{ maxWidth: 560 }}>
+    <div className="card welcome">
       <h1>Bun venit în Semafor</h1>
-      <p className="mute">Primul pas: conectează magazinul. Ai nevoie de o cheie API din administrarea magazinului (Gomag, MerchantPro, WooCommerce sau Shopify).</p>
+      <p className="mute">Primul pas: conectează magazinul. La Gomag și MerchantPro ajunge un cod pus pe site. La WooCommerce și Shopify ai nevoie de o cheie API.</p>
       <Link className="btn" to="/app/stores">Conectează magazinul</Link>
     </div>
   );
   return (
     <>
       <div className="head"><div><h1>Panou</h1><div className="mute">Ultimele 30 de zile</div></div></div>
-      <div className="grid g4" style={{ marginBottom: 14 }}>
-        <div className="card kpi"><span className="mute small">Comenzi verificate</span><b>{total}</b></div>
-        <div className="card kpi"><span className="mute small">Roșii</span><b style={{ color: "var(--red)" }}>{d.c.red || 0}</b><span className="small mute">{money(d.redSum, "")} în comenzi roșii</span></div>
-        <div className="card kpi"><span className="mute small">Galbene</span><b style={{ color: "var(--yel)" }}>{d.c.yellow || 0}</b></div>
-        <div className="card kpi"><span className="mute small">Lista ta / rețeaua</span><b>{d.listSize}</b><span className="small mute">{d.netSize} clienți raportați în rețea</span></div>
+      <div className="grid g4" style={{ marginBottom: 18 }}>
+        <div className="card kpi"><span className="cap">Comenzi verificate</span><b>{total}</b></div>
+        <div className="card kpi"><span className="cap"><i className="dot red" />Roșii</span><b>{d.c.red || 0}</b><span className="small mute">{money(d.redSum, "")} în comenzi roșii</span></div>
+        <div className="card kpi"><span className="cap"><i className="dot yellow" />Galbene</span><b>{d.c.yellow || 0}</b></div>
+        <div className="card kpi"><span className="cap">Lista ta / rețeaua</span><b>{d.listSize}</b><span className="small mute">{d.netSize} clienți raportați în rețea</span></div>
       </div>
       <div className="grid g2" style={{ alignItems: "start" }}>
         <div className="card">
