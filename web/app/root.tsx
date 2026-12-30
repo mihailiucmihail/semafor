@@ -4,7 +4,7 @@ import styles from "./styles.css?url";
 
 export const links: LinksFunction = () => [
   { rel: "stylesheet", href: styles },
-  { rel: "icon", href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='9' y='1' width='14' height='30' rx='7' fill='%23111'/%3E%3Ccircle cx='16' cy='8' r='4' fill='%23e5484d'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23f5a524'/%3E%3Ccircle cx='16' cy='24' r='4' fill='%2330a46c'/%3E%3C/svg%3E" },
+  { rel: "icon", href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3CclipPath id='c'%3E%3Ccircle cx='50' cy='50' r='50'/%3E%3C/clipPath%3E%3Cg clip-path='url(%23c)'%3E%3Crect width='100' height='32' fill='%23E0483D'/%3E%3Crect y='35' width='100' height='30' fill='%23F2A33A'/%3E%3Crect y='68' width='100' height='32' fill='%2323B26D'/%3E%3C/g%3E%3C/svg%3E" },
 ];
 
 export default function App() {

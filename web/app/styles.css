@@ -1,5 +1,4 @@
-:root{--bg:#f6f5f2;--card:#fff;--ink:#17171a;--mute:#6b6a72;--line:#e6e4df;--red:#d93f43;--red-bg:#fdecec;--yel:#c98500;--yel-bg:#fff5dc;--grn:#228a57;--grn-bg:#e6f5ec;--acc:#17171a;--r:12px;font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,Inter,Arial,sans-serif}
-@media (prefers-color-scheme:dark){:root{--bg:#121214;--card:#1b1b1f;--ink:#efeef0;--mute:#9b9aa3;--line:#2c2c32;--red-bg:#3a1c1d;--yel-bg:#3a2f12;--grn-bg:#15301f;--acc:#efeef0}}
+:root{--bg:#FAF6F2;--card:#fff;--ink:#0F1A2A;--ink2:#334155;--mute:#5B6577;--line:#EAE3DC;--soft:#F6F2EE;--red:#C93A30;--red-bg:#FCECEA;--yel:#8F5A00;--yel-bg:#FDF1DD;--grn:#14784A;--grn-bg:#E5F6ED;--acc:#0F1A2A;--r:20px;font-family:"Commissioner Variable",ui-sans-serif,system-ui,sans-serif;color-scheme:light}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45}
 a{color:inherit}h1{font-size:24px;margin:0 0 4px;letter-spacing:-.01em}h2{font-size:17px;margin:0 0 12px}
 .mute{color:var(--mute)}.small{font-size:13px}
@@ -37,3 +36,41 @@ details summary{cursor:pointer;font-weight:600}
 @media (max-width:860px){.shell{grid-template-columns:minmax(0,1fr)}.side a{white-space:nowrap}.card{overflow-x:auto}.head{display:block}.head .tabs{margin-top:10px}.tabs{flex-wrap:nowrap;overflow-x:auto}.tabs a{white-space:nowrap}.grid.g2[style]{grid-template-columns:1fr!important}.side{position:static;height:auto;flex-direction:row;overflow-x:auto;padding:10px;border-right:0;border-bottom:1px solid var(--line)}.brand{padding:0 8px 0 0}.side .foot{display:none}main{padding:18px 16px}.g4,.g3{grid-template-columns:1fr 1fr}.g2{grid-template-columns:1fr}.hide-s{display:none}table{font-size:13px}.hide-m{display:none}}
 .plan-bar{margin:0 0 18px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;font-size:14px;color:var(--ink)}
 .plan-bar.out{border-color:var(--red);color:var(--red)}
+/* Cabinet, December 2026: the same look as the landing (logo disc, Commissioner, warm paper, ink buttons). */
+body{font-size:16px;-webkit-font-smoothing:antialiased}
+h1{font-size:34px;font-weight:710;letter-spacing:-.03em;line-height:1.1;margin:0 0 6px}
+h2{font-size:19px;font-weight:680;letter-spacing:-.02em;margin:0 0 14px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.shell{grid-template-columns:248px minmax(0,1fr)}
+.side{background:#FFFDFB;padding:24px 16px;gap:2px}
+.brand{gap:11px;font-size:21px;font-weight:750;letter-spacing:-.025em;padding:0 10px 24px}
+.side a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:12px;font-size:15px;font-weight:560;color:var(--ink2)}
+.side a svg{flex:none;opacity:.7}
+.side a:hover{background:var(--soft)}
+.side a.on{background:var(--ink);color:#fff}.side a.on svg{opacity:1}
+.side .foot{border-top:1px solid var(--line);padding:16px 10px 0}
+main{padding:44px 48px 72px;max-width:1280px}
+.head{margin-bottom:28px}
+.card{padding:24px;box-shadow:0 18px 40px -32px rgba(15,26,42,.28)}
+.grid{gap:18px}
+.kpi b{font-size:44px;font-weight:710;letter-spacing:-.04em;line-height:1.1;margin:10px 0 4px;font-variant-numeric:tabular-nums}
+.kpi .cap{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:560;color:var(--ink2)}
+th{font-size:13px;text-transform:none;letter-spacing:0;font-weight:560}
+th,td{padding:14px 8px}td{font-variant-numeric:tabular-nums}
+.pill{font-size:13px;padding:5px 11px}
+.dot{width:9px;height:9px}.dot.red{background:#E0483D}.dot.yellow{background:#F2A33A}.dot.green{background:#23B26D}
+.btn{border-radius:99px;min-height:44px;padding:0 20px;font-size:15px;font-weight:620;color:#fff;justify-content:center}
+.btn.ghost{color:var(--ink)}.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.5;cursor:default}
+input,select,textarea{border-radius:12px;min-height:46px;padding:10px 14px}
+input[type=checkbox],input[type=radio]{width:18px;min-height:18px;height:18px;padding:0;accent-color:var(--ink);vertical-align:middle}
+input[type=hidden]{display:none}
+label{font-size:14px;font-weight:600}.help,.small{font-size:14px}
+.err,.ok,pre{border-radius:14px}
+.tabs a{min-height:40px;padding:0 16px;display:inline-flex;align-items:center;font-size:14px;background:var(--card)}
+.plan-bar{border-radius:14px;background:var(--card);padding:14px 18px}
+.welcome{max-width:640px;padding:44px}.welcome p{margin:12px 0 26px;font-size:18px}
+button{font-family:inherit}
+.btn[style*="padding"]{min-height:36px}
+.row>h2{margin:0}.card>.row:first-child{margin-bottom:12px}
+@media (max-width:860px){.head form{margin-top:14px}.shell{grid-template-columns:minmax(0,1fr);align-content:start}.side{padding:10px 12px;gap:4px;top:0;position:sticky;z-index:5;scrollbar-width:none}.side::-webkit-scrollbar{display:none}.brand{padding:0 8px 0 4px}.brand span{display:none}.side a{padding:0 14px}.side a svg{display:none}main{padding:26px 16px 48px}h1{font-size:28px}.card{padding:18px}.kpi b{font-size:34px}.grid{gap:12px}.welcome{padding:28px 22px}}
