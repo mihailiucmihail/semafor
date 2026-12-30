@@ -131,7 +131,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }
       if (items[0] && !(items[0] as any).images) (items[0] as any).images = await productImages(admin as any, (items[0] as any).variantId);
       const out = render(templateSource(tpl as any, brand, !code), { ...SAMPLE, recovery_url: link, discount_code: code, valid_until: until, ...unsubVars(tpl.locale, name), discount_pct: code ? String(pct) : "", cart_discount_pct: "", ...productVars(tpl.design, items, brand), product_title: items[0]?.title || "", shop_name: name }, !!code);
-      const uurl = unsubUrl(shop.id, to) + "&test=1"; // test e-mails: the page works, but nobody gets unsubscribed
+      const uurl = unsubUrl(shop.id, to, tpl.locale) + "&test=1"; // test e-mails: the page works, but nobody gets unsubscribed
       await sendMail({ to, unsubscribeUrl: uurl, subject: "[TEST] " + out.subject, html: withUnsubFooter(out.html.split(UNSUB_PH).join(uurl), uurl, tpl.locale, name), fromName: name, fromEmail: await senderOf(session.shop, s), replyTo: s.replyTo || me.email || undefined });
       const m = t(lang, "emails.msg.testSent", { to, name: tpl.name });
       return { ok: true, msg: m, test: m };

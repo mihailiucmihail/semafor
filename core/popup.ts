@@ -119,6 +119,25 @@ export const POPUP_DEFAULT_TEXTS: Record<PopupLang, PopupTexts> = {
     invalid: 'Veuillez saisir une adresse e-mail valide.',
     failed: 'Une erreur est survenue. Veuillez réessayer.',
   },
+  // Finnish: sinuttelu, non-breaking space before %
+  fi: {
+    bigLabel: '-{pct} %', bigSub: 'ensimmäisestä tilauksesta',
+    eyebrow: 'Tervetuloa',
+    heading: '{pct} % alennusta ensimmäisestä tilauksesta',
+    text: 'Tilaa uutiskirje ja saat {pct} % alennusta ensimmäisestä tilauksestasi. Koodi näkyy heti, ja lähetämme sen myös sähköpostiisi.',
+    placeholder: 'Sähköpostiosoitteesi',
+    button: 'Haluan alennuksen',
+    note: 'Tilaamalla hyväksyt, että lähetämme sinulle uutisia ja tarjouksia sähköpostitse. Voit perua uutiskirjeen milloin tahansa.',
+    decline: 'Ei nyt, kiitos',
+    successEyebrow: 'Uutiskirje tilattu',
+    successHeading: 'Kiitos. Alennuksesi on valmis.',
+    successText: 'Tässä on koodisi, voit käyttää sen heti:',
+    successButton: 'Käytä alennus ja jatka ostoksia',
+    successNote: 'Alennus vähennetään automaattisesti kassalla.',
+    copy: 'Kopioi', copied: 'Kopioitu', close: 'Sulje',
+    invalid: 'Anna toimiva sähköpostiosoite.',
+    failed: 'Jokin meni pieleen. Yritä uudelleen.',
+  },
 };
 
 /** Pop-up defaults that would promise an e-mail, replaced when the welcome e-mail is OFF. */
@@ -137,6 +156,9 @@ export const POPUP_NO_EMAIL_TEXTS: Partial<Record<PopupLang, Partial<PopupTexts>
     text: 'Inscrivez-vous à la newsletter {shop} et profitez de {pct} % de réduction sur votre première commande. Votre code s’affiche aussitôt, prêt à l’emploi.',
     note: 'Désinscription possible à tout moment.',
     successText: 'Voici votre code, utilisable dès maintenant :',
+  },
+  fi: {
+    text: 'Tilaa uutiskirje ja saat {pct} % alennusta ensimmäisestä tilauksestasi. Koodi näkyy heti ja on valmis käytettäväksi.',
   },
 };
 
@@ -190,6 +212,14 @@ export const WELCOME_DEFAULT_TEXTS: Record<PopupLang, WelcomeTexts> = {
     button: 'Appliquer ma réduction',
     note: 'La réduction s’applique automatiquement lorsque vous cliquez sur le bouton. Le code n’est utilisable qu’une seule fois.',
   },
+  fi: {
+    subject: 'Tervetuloalahjasi: {pct} % alennusta – {shop}',
+    heading: 'Tervetuloa! Tässä on {pct} % alennuksesi',
+    text: 'Kiitos, että tilasit uutiskirjeemme. Alla olevalla koodilla saat {pct} % alennusta ensimmäisestä tilauksestasi. Voit käyttää sen silloin, kun sinulle sopii.',
+    codeLabel: 'tervetulokoodisi',
+    button: 'Käytä alennus',
+    note: 'Alennus lisätään automaattisesti, kun painat painiketta. Koodin voi käyttää yhden kerran.',
+  },
 };
 
 export function welcomeTexts(p: Pick<PopupSettings, 'welcomeTexts'>, lang: PopupLang): WelcomeTexts {
@@ -210,7 +240,7 @@ export function popupDefaults(lang: PopupLang, welcome = true): PopupTexts {
 }
 /** true when pop-up texts say the code comes by e-mail (warn when the welcome e-mail is off). */
 export function promisesEmail(t: Partial<PopupTexts>): boolean {
-  return /(pe e-mail|per e-?mail|e-mailem|by e-?mail|to your inbox|ți-am trimis|wysłaliśmy|haben wir dir|por correo|te hemos enviado|te enviamos|par e-?mail|nous vous avons envoyé|vous est envoyé)/i.test([t.text, t.note, t.successText].filter(Boolean).join(' '));
+  return /(pe e-mail|per e-?mail|e-mailem|by e-?mail|to your inbox|ți-am trimis|wysłaliśmy|haben wir dir|por correo|te hemos enviado|te enviamos|par e-?mail|nous vous avons envoyé|vous est envoyé|myös sähköpostiisi)/i.test([t.text, t.note, t.successText].filter(Boolean).join(' '));
 }
 
 /** Texts of one language as the merchant sees them in the editor (defaults + overrides, placeholders kept). */
@@ -262,7 +292,7 @@ export function cleanPopup(p: Partial<PopupSettings>): PopupSettings {
 }
 
 /** Word for "welcome" per language, used to name the per-language code: BUNVENIT15, WILLKOMMEN15 … */
-export const LOCAL_CODE_PREFIX: Record<PopupLang, string> = { ro: 'BUNVENIT', de: 'WILLKOMMEN', pl: 'WITAJ', en: 'WELCOME', es: 'BIENVENIDA', fr: 'BIENVENUE' };
+export const LOCAL_CODE_PREFIX: Record<PopupLang, string> = { ro: 'BUNVENIT', de: 'WILLKOMMEN', pl: 'WITAJ', en: 'WELCOME', es: 'BIENVENIDA', fr: 'BIENVENUE', fi: 'TERVETULOA' };
 export const localCodeName = (lang: PopupLang, pct: number) => `${LOCAL_CODE_PREFIX[lang]}${Math.round(pct)}`;
 
 /** Percentage for one storefront language: its override (pctByLang) or the general `pct`. */

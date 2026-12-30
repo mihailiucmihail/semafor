@@ -94,8 +94,8 @@ export interface SendingDomain {
 }
 
 export type PopupDesign = 'classic' | 'winter' | 'spring' | 'summer' | 'autumn';
-export type PopupLang = 'ro' | 'de' | 'pl' | 'en' | 'es' | 'fr';
-export const POPUP_LANGS: PopupLang[] = ['ro', 'de', 'pl', 'en', 'es', 'fr'];
+export type PopupLang = 'ro' | 'de' | 'pl' | 'en' | 'es' | 'fr' | 'fi';
+export const POPUP_LANGS: PopupLang[] = ['ro', 'de', 'pl', 'en', 'es', 'fr', 'fi'];
 export const POPUP_DESIGNS: PopupDesign[] = ['classic', 'winter', 'spring', 'summer', 'autumn'];
 
 /** Texts of the pop-up in one storefront language ({shop} = shop name, {pct} = discount %). */

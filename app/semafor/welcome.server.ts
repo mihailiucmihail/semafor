@@ -21,6 +21,7 @@ const WHY: Record<PopupLang, string> = {
   en: "You're receiving this e-mail because you subscribed to {{shop_name}} news.",
   es: "Recibes este correo porque te has suscrito a las novedades de {{shop_name}}.",
   fr: "Vous recevez cet e-mail à la suite de votre inscription à la newsletter {{shop_name}}.",
+  fi: "Saat tämän viestin, koska tilasit uutiskirjeen: {{shop_name}}.",
 };
 
 export const langOf = (l: string | null | undefined): PopupLang => {
@@ -81,7 +82,7 @@ export async function sendWelcome(i: WelcomeInput) {
   }, true);
   if (i.preview) return { ...out, sent: false };
 
-  const uurl = unsubUrl(i.shop.id, i.to) + (i.test ? "&test=1" : "");
+  const uurl = unsubUrl(i.shop.id, i.to, lang) + (i.test ? "&test=1" : "");
   const html = withUnsubFooter(out.html.split(UNSUB_PH).join(uurl), uurl, lang, shopName);
   const subject = (i.test ? "[TEST] " : "") + out.subject;
   if (i.test) {

@@ -182,7 +182,7 @@ test('popup: storefront config fills {shop} and {pct} in every language', () => 
   assert.match(cfg.texts.ro.text, /noutățile MIHAILIUC și primești 20% reducere/);
   assert.match(cfg.texts.de.text, /20 % Rabatt/);
   assert.ok(!/\{(shop|pct)\}/.test(JSON.stringify(cfg)));
-  assert.deepEqual(Object.keys(cfg.texts).sort(), ['de', 'en', 'es', 'fr', 'pl', 'ro']);
+  assert.deepEqual(Object.keys(cfg.texts).sort(), ['de', 'en', 'es', 'fi', 'fr', 'pl', 'ro']);
 });
 
 // ── skip reasons read as sentences (app/i18n.ts trMsg) ──
@@ -324,4 +324,12 @@ test('popup: own main code follows the chosen percentage', () => {
   assert.equal(alignedMainCode({ code: 'BUNVENIT15', pct: 10, pctByLang: { ro: 15 }, localCodes: { ...lc, ro: 'BUNVENIT15' } }), null);
   // no matching per-language code yet → leave it (the expiry check handles it)
   assert.equal(alignedMainCode({ code: 'BUNVENIT15', pct: 10, localCodes: {} }), null);
+});
+
+test('pop-up + welcome e-mail: Finnish', async () => {
+  const { localCodeName, popupDefaults, promisesEmail, cleanPopup, buildPopupConfig } = await import('../core/popup.ts');
+  assert.equal(localCodeName('fi', 15), 'TERVETULOA15');
+  assert.equal(promisesEmail(popupDefaults('fi', true)), true);
+  assert.equal(promisesEmail(popupDefaults('fi', false)), false);
+  assert.match(buildPopupConfig(cleanPopup({ enabled: true, pct: 15 }), 'Shop').texts.fi.heading, /^15\u00a0% alennusta/);
 });

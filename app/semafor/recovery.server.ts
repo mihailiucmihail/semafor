@@ -189,9 +189,11 @@ export function readUnsubToken(t: string): { shopId: string; email: string } | n
     return ok === sig ? { shopId, email } : null;
   } catch { return null; }
 }
-export function unsubUrl(shopId: string, email: string) {
+/** `locale` = language of the e-mail, so the unsubscribe page opens in the same one. */
+export function unsubUrl(shopId: string, email: string, locale?: string | null) {
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
-  return `${base}/unsub?t=${unsubToken(shopId, email)}`;
+  const l = String(locale || "").slice(0, 2).toLowerCase();
+  return `${base}/unsub?t=${unsubToken(shopId, email)}${/^[a-z]{2}$/.test(l) ? `&l=${l}` : ""}`;
 }
 export const UNSUB_LABEL: Record<string, { link: string; why: string }> = {
   ro: { link: "Dezabonare", why: "Primești acest e-mail pentru că ai început o comandă la {{shop_name}}." },
@@ -200,6 +202,7 @@ export const UNSUB_LABEL: Record<string, { link: string; why: string }> = {
   en: { link: "Unsubscribe", why: "You're receiving this e-mail because you started an order at {{shop_name}}." },
   es: { link: "Darse de baja", why: "Recibes este correo porque empezaste un pedido en {{shop_name}}." },
   fr: { link: "Se désinscrire", why: "Vous recevez cet e-mail car vous avez commencé une commande chez {{shop_name}}." },
+  fi: { link: "Peru uutiskirje", why: "Saat tämän viestin, koska aloitit tilauksen: {{shop_name}}." },
 };
 
 /** Placeholder for the unsubscribe URL until the real (per-buyer) link is known. */
@@ -633,7 +636,7 @@ export async function sendRecovery(i: SendInput) {
   try {
     const sentToday = await db.emailSend.count({ where: { shopId: i.shopId, status: "sent", createdAt: { gt: new Date(Date.now() - DAY) } } });
     if (sentToday >= DAILY_LIMIT) throw new Error(`Limita zilnică de ${DAILY_LIMIT} e-mailuri a fost atinsă.`);
-    const uurl = unsubUrl(i.shopId, ctx.email);
+    const uurl = unsubUrl(i.shopId, ctx.email, locale);
     const html = withUnsubFooter(out.html.split(UNSUB_PH).join(uurl), uurl, locale, vars.shop_name);
     const providerId = await sendMail({ to: ctx.email, subject: out.subject, html, fromName: i.settings.fromName || ident.name, fromEmail: await senderOf(i.shopDomain, i.settings), replyTo: i.settings.replyTo || ident.email || undefined, unsubscribeUrl: uurl });
     await db.emailSend.create({ data: { shopId: i.shopId, deviceId: i.deviceId, checkoutToken: ctx.checkoutToken, email: ctx.email, templateId: tpl.id, subject: out.subject, kind: i.kind, discountCode: code || null, discountPct: i.pct || null, status: "sent", providerId, html } });
