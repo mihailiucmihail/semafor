@@ -960,6 +960,7 @@
   "stats.src.instagram": "Instagram",
   "stats.src.facebook": "Facebook",
   "stats.src.tiktok": "TikTok",
+  "client.cameFrom": "Skąd przyszedł",
   "stats.src.direct": "Bezpośrednio",
   "stats.src.other": "Inna strona"
  },

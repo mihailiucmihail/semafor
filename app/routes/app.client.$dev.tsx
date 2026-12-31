@@ -14,6 +14,7 @@ import { STEP_LABEL, stoppedStep } from "../semafor/render";
 import { useT, useLang, dateLocale, trMsg, type Lang, type TKey } from "../i18n";
 import { AttrBadge } from "../components/attribution";
 import { shopLang } from "../i18n.server";
+import { classifyTouch, pickTouch, learnNames, adFullLabel } from "../../core/adattr";
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const { session, admin, redirect } = await authenticate.admin(request);
@@ -43,7 +44,19 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   // orders of this buyer that Semafor brought (pop-up / reminder e-mail)
   const orderIds = [...new Set((ctx.steps as any[]).map((s) => s.orderId).filter(Boolean))] as string[];
   const attributed = orderIds.length ? ((await db.orderCheck.findMany({ where: { shopId: shop.id, orderId: { in: orderIds } }, select: { orderName: true, attribution: true } })) as any[]).filter((o) => o.attribution?.primary) : [];
+  // where this browser came from (theme visits)
+  let cameFrom: { channel: string; text: string | null; at: Date; landing: string | null } | null = null;
+  try {
+    const ts = (await db.adTouch.findMany({ where: { shopId: shop.id, deviceId: dev }, orderBy: { createdAt: "asc" }, take: 200, select: { createdAt: true, source: true, medium: true, campaign: true, content: true, term: true, fbclid: true, referrer: true, landing: true } })) as any[];
+    const t = pickTouch(ts, ctx.lastAt);
+    if (t) {
+      const v = classifyTouch(t);
+      const names = v.channel === "meta_ads" ? learnNames((await db.adTouch.findMany({ where: { shopId: shop.id, campaignId: { not: null } }, select: { campaignId: true, campaign: true }, orderBy: { createdAt: "desc" }, take: 3000 })) as any[]) : undefined;
+      cameFrom = { channel: v.channel, text: v.channel === "meta_ads" ? adFullLabel(v, names) : v.channel === "other" ? t.source || t.referrer : v.campaign, at: t.createdAt, landing: t.landing };
+    }
+  } catch { /* table missing on an old deployment */ }
   return {
+    cameFrom,
     attributed,
     popupSource,
     dev,
@@ -75,7 +88,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 const fmt = (d: string | Date, lang: Lang) => new Date(d).toLocaleString(dateLocale(lang), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 export default function Client() {
-  const { ctx, locale, consent, templates, sends, ready, attributed, popupSource } = useLoaderData<typeof loader>();
+  const { ctx, locale, consent, templates, sends, ready, attributed, popupSource, cameFrom } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const app = useAppBridge();
   const sorted = useMemo(() => [...templates].sort((a: any, b: any) => (a.locale === locale ? -1 : 0) - (b.locale === locale ? -1 : 0)), [templates, locale]);
@@ -210,6 +223,13 @@ export default function Client() {
                     <AttrBadge a={o.attribution} />
                   </BlockStack>
                 ))}
+                {cameFrom && (
+                  <BlockStack gap="050">
+                    <Text as="span" variant="bodySm" tone="subdued">{tr("client.cameFrom")}</Text>
+                    <span><Badge tone={cameFrom.channel.endsWith("_ads") ? "success" : "info"}>{tr(`stats.src.${cameFrom.channel}` as TKey) + (cameFrom.text ? ` · ${cameFrom.text}` : "")}</Badge></span>
+                    <Text as="span" variant="bodySm" tone="subdued"><span className="sf-break">{[fmt(cameFrom.at, lang), cameFrom.landing].filter(Boolean).join(" · ")}</span></Text>
+                  </BlockStack>
+                )}
                 {(ctx as any).popup && (
                   <InlineStack gap="200" blockAlign="center">
                     <Badge tone="magic">{popupSource ? tr(popupSource.source === "cart" ? "popup.origin.cart" : "popup.origin.site") : tr("popup.badge")}</Badge>

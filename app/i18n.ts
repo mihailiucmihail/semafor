@@ -339,6 +339,7 @@ const D = {
   "stats.src.tiktok": { en: "TikTok", ro: "TikTok" },
   "stats.src.direct": { en: "Direct", ro: "Direct" },
   "stats.src.other": { en: "Other site", ro: "Alt site" },
+  "client.cameFrom": { en: "Came from", ro: "A venit din" },
   "stats.order": { en: "Order", ro: "Comanda" },
   "stats.blackNoOrder": { en: "blacklisted — no order", ro: "din lista neagră — fără comandă" },
   "stats.abandoned": { en: "abandoned", ro: "a abandonat" },

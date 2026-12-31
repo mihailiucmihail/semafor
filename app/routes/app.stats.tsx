@@ -13,7 +13,7 @@ import { popupLeadMap } from "../semafor/popup.server";
 import { attributionSummary, backfillAttribution } from "../semafor/attribution.server";
 import { AttrKpi } from "../components/attribution";
 import db from "../db.server";
-import { classifyTouch, learnNames, adLabel } from "../../core/adattr";
+import { classifyTouch, learnNames, adFullLabel, pickTouch } from "../../core/adattr";
 import { memo } from "../semafor/memo.server";
 import { ensureShop, SECRET } from "../semafor/shop.server";
 import { buildIdentifiers, nameOnlyEntries, nameOnlyHit } from "../semafor/entries.server";
@@ -195,19 +195,25 @@ async function computeStats(shop: Awaited<ReturnType<typeof ensureShop>>, admin:
   const lists = { all: newest(all), black: newest(black), slipped: newest(slipped), hopping: newest(hopping), ordered: newest(all.filter((d) => d.completed)) };
   // ad that brought the browser (theme UTM visits, owner store) → shown as a badge
   const adOf = new Map<string, string>();
+  const visitOf = new Map<string, { channel: string; campaign: string | null }>(); // same, when it was not a Meta ad
   try {
     const ids = [...new Set(Object.values(lists).flat().map((d) => d.id))].slice(0, 5000);
-    const ts = ids.length ? ((await db.adTouch.findMany({ where: { shopId: shop.id, deviceId: { in: ids } }, orderBy: { createdAt: "asc" }, select: { deviceId: true, createdAt: true, source: true, medium: true, campaign: true, content: true, term: true, fbclid: true } })) as any[]) : [];
+    const ts = ids.length ? ((await db.adTouch.findMany({ where: { shopId: shop.id, deviceId: { in: ids } }, orderBy: { createdAt: "asc" }, select: { deviceId: true, createdAt: true, source: true, medium: true, campaign: true, content: true, term: true, fbclid: true, referrer: true } })) as any[]) : [];
     const names = learnNames((await db.adTouch.findMany({ where: { shopId: shop.id, campaignId: { not: null } }, select: { campaignId: true, campaign: true }, orderBy: { createdAt: "desc" }, take: 3000 })) as any[]);
-    for (const t of ts) {
+    const byDev = new Map<string, any[]>();
+    for (const t of ts) (byDev.get(t.deviceId) ?? byDev.set(t.deviceId, []).get(t.deviceId)!).push(t);
+    for (const [dev, list] of byDev) {
+      const t = pickTouch(list, lastAt.get(dev) ?? null);
+      if (!t) continue;
       const v = classifyTouch(t);
-      if (v.channel === "meta_ads" && +t.createdAt <= +(lastAt.get(t.deviceId) ?? new Date()) + 60_000) adOf.set(t.deviceId, adLabel(v, names));
+      if (v.channel === "meta_ads") adOf.set(dev, adFullLabel(v, names));
+      else visitOf.set(dev, { channel: v.channel, campaign: v.channel === "other" ? t.source || t.referrer || null : v.campaign });
     }
   } catch { /* table missing on an old deployment → no badges */ }
   const row = (d: Dev) => ({
     id: d.id.slice(0, 6), dev: d.id, first: d.first, last: d.last, emails: [...d.emails], phones: [...d.phones], names: [...d.names], city: d.city,
     events: d.events, steps: d.steps, completed: d.completed, orderId: d.orderId ? d.orderId.split("/").pop() : null, orderName: d.orderId ? nameOf.get(d.orderId) ?? null : null,
-    matched: d.matched, ad: adOf.get(d.id) ?? null, mail: mailInfo(d), popup: leads.get(d.id)?.email ?? null, popupSource: leads.get(d.id)?.source ?? null,
+    matched: d.matched, ad: adOf.get(d.id) ?? null, visit: visitOf.get(d.id) ?? null, mail: mailInfo(d), popup: leads.get(d.id)?.email ?? null, popupSource: leads.get(d.id)?.source ?? null,
   });
 
   const firstAttempt = (await db.checkoutAttempt.findFirst({ where: { shopId: shop.id }, orderBy: { createdAt: "asc" }, select: { createdAt: true } })) as any;
@@ -394,7 +400,8 @@ export default function Stats() {
                             ? <><Badge tone="success">{tr(`stats.step.${stepKey}` as TKey)}</Badge><Link url={`https://admin.shopify.com/store/${storeHandle}/orders/${d.orderId}`} target="_top">{d.orderName || tr("stats.order")}</Link></>
                             : <><Badge tone={d.matched.length ? "critical" : undefined}>{tr(d.matched.length ? "stats.blackNoOrder" : "stats.abandoned")}</Badge><span className="sf-cl-muted">{tr(`stats.step.${stepKey}` as TKey)}</span></>}
                           {d.popup && <Badge tone="magic">{tr(d.popupSource === "cart" ? "popup.origin.cart" : d.popupSource === "site" ? "popup.origin.site" : "popup.badge")}</Badge>}
-                          {d.ad && <Badge tone="success">{`▶ ${d.ad}`}</Badge>}
+                          {d.ad && <Badge tone="success">{`▶ ${tr("stats.src.meta_ads")} · ${d.ad}`}</Badge>}
+                          {!d.ad && d.visit && !(d.src && d.src.channel !== "unknown") && <Badge tone={SRC_TONE[d.visit.channel] ?? undefined}>{srcText(d.visit, tr)}</Badge>}
                           {d.src && d.src.channel !== "unknown" && !(d.ad && d.src.channel === "meta_ads") && <Badge tone={SRC_TONE[d.src.channel] ?? undefined}>{srcText(d.src, tr)}</Badge>}
                           {d.mail && <Badge tone={d.mail.orderedAfter ? "success" : d.mail.back ? "attention" : "info"}>{`✉ ${d.mail.count}` + (d.mail.orderedAfter ? " · " + tr("stats.orderedAfter") : d.mail.back ? " · " + tr("stats.cameBack") : "")}</Badge>}
                           <Link url={`/app/client/${d.dev}`}>{tr(d.steps === 1 ? "stats.stepsOne" : "stats.stepsMany", { n: d.steps })}</Link>
@@ -434,7 +441,7 @@ export default function Stats() {
                           <IndexTable.Cell>
                             <BlockStack gap="050">
                               <Text as="span" variant="bodySm" tone={d.completed ? "success" : undefined}>{step}</Text>
-                              {d.ad && <span><Badge tone="success">{`▶ ${d.ad}`}</Badge></span>}
+                              {d.ad ? <span><Badge tone="success">{`▶ ${tr("stats.src.meta_ads")} · ${d.ad}`}</Badge></span> : d.visit && !(d.src && d.src.channel !== "unknown") ? <span><Badge tone={SRC_TONE[d.visit.channel] ?? undefined}>{srcText(d.visit, tr)}</Badge></span> : null}
                               <Link url={`/app/client/${d.dev}`}><Text as="span" variant="bodySm">{tr(d.steps === 1 ? "stats.stepsOne" : "stats.stepsMany", { n: d.steps })}</Text></Link>
                             </BlockStack>
                           </IndexTable.Cell>

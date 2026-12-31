@@ -133,3 +133,22 @@ test("Google: free Shopping listing vs paid click vs search (VisorCar #1013)", a
   assert.equal(productHandle("https://visorcar.com/fi/products/visorcar?x=1"), "visorcar");
   assert.equal(productHandle("https://visorcar.com/"), null);
 });
+
+import { classifyTouch as _ct, pickTouch as _pt, adFullLabel as _afl } from '../core/adattr.ts';
+test('checkout source: reel, Google, referrer, direct', () => {
+  const at = (h: number) => new Date(Date.UTC(2026, 11, 31, h));
+  const ad = { deviceId: 'd', createdAt: at(1), source: 'instagram', medium: 'paid_social', campaign: 'nottessa_de', content: 'ginevra_women', fbclid: true, referrer: 'l.instagram.com' };
+  assert.equal(_ct(ad).channel, 'meta_ads');
+  assert.equal(_afl(_ct(ad)), 'ginevra women · nottessa de');
+  assert.equal(_afl({ campaign: 'MIA fan', ad: null }), 'MIA fan');
+  assert.equal(_ct({ deviceId: 'd', createdAt: at(1), source: 'google', medium: 'cpc' }).channel, 'google_ads');
+  assert.equal(_ct({ deviceId: 'd', createdAt: at(1), referrer: 'www.google.de' }).channel, 'google');
+  assert.equal(_ct({ deviceId: 'd', createdAt: at(1), source: 'instagram', medium: 'social' }).channel, 'instagram');
+  assert.equal(_ct({ deviceId: 'd', createdAt: at(1), referrer: 'chatgpt.com' }).channel, 'other');
+  const direct = { deviceId: 'd', createdAt: at(3) }, search = { deviceId: 'd', createdAt: at(2), referrer: 'www.google.de' };
+  assert.equal(_ct(direct).channel, 'direct');
+  assert.equal(_pt([ad, search, direct]), ad);
+  assert.equal(_pt([search, direct]), search);
+  assert.equal(_pt([direct]), direct);
+  assert.equal(_pt([ad], at(0)), null);
+});

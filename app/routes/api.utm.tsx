@@ -2,7 +2,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import db from "../db.server";
 
 /**
- * Ad visits from the store theme (snippet semafor-utm, owner store): UTM labels of a visit that came from an ad,
+ * Visits from the store theme (snippet semafor-utm, owner stores): where the visitor came from (UTM labels, referrer host),
  * sent only after the visitor accepted cookies, with the same browser id as the Semafor pixel (_smf_dev).
  * Body is JSON sent as text/plain (no CORS preflight).
  */
@@ -28,13 +28,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     term: cut(u.term, 200), campaignId: cut(u.id, 40), fbclid: !!b.fbclid,
     landing: cut(b.landing, 300)?.split("?")[0] ?? null, referrer: cut(b.referrer, 120), host: cut(b.host, 120),
   };
-  if (!data.source && !data.campaign && !data.fbclid) return new Response("nothing", { status: 400, headers: CORS });
+  // v2 snippet: every entry to the shop is sent (Google ad / search, Instagram, other site, direct), not only labelled ads
+  const v2 = b.v === 2;
+  if (v2 && !data.source && !data.campaign) {
+    if (b.gclid) { data.source = "google"; data.medium = "cpc"; }
+    else if (data.fbclid) { data.source = /instagram/i.test(data.referrer || "") ? "instagram" : "facebook"; data.medium = "social"; data.fbclid = false; } // Meta adds fbclid to unpaid links too; our ads always carry UTM labels
+  }
+  if (!v2 && !data.source && !data.campaign && !data.fbclid) return new Response("nothing", { status: 400, headers: CORS });
   const shop = await db.shop.findUnique({ where: { domain }, select: { id: true, uninstalledAt: true } });
   if (!shop || shop.uninstalledAt) return new Response("unknown shop", { status: 404, headers: CORS });
 
   // the same ad again within 30 minutes (page reloads, several product pages) → one visit
-  const last = (await db.adTouch.findFirst({ where: { shopId: shop.id, deviceId }, orderBy: { createdAt: "desc" }, select: { createdAt: true, campaign: true, content: true, source: true } })) as any;
-  if (last && now - +last.createdAt < 30 * 60_000 && last.campaign === data.campaign && last.content === data.content && last.source === data.source) return new Response("ok", { headers: CORS });
+  const last = (await db.adTouch.findFirst({ where: { shopId: shop.id, deviceId }, orderBy: { createdAt: "desc" }, select: { createdAt: true, campaign: true, content: true, source: true, referrer: true } })) as any;
+  if (last && now - +last.createdAt < 30 * 60_000 && last.campaign === data.campaign && last.content === data.content && last.source === data.source && (!v2 || last.referrer === data.referrer)) return new Response("ok", { headers: CORS });
   await db.adTouch.create({ data: { shopId: shop.id, deviceId, ...data } });
   return new Response("ok", { headers: CORS });
 };

@@ -199,7 +199,7 @@ export function periodRange(k: PeriodKey, now = new Date(), tz = 'Europe/Buchare
 }
 
 // ── Carts → which ad brought the browser (theme UTM visits, AdTouch) ───────────────────────────────
-export type TouchRow = { deviceId: string; createdAt: Date | string; source?: string | null; medium?: string | null; campaign?: string | null; content?: string | null; term?: string | null; fbclid?: boolean | null; landing?: string | null };
+export type TouchRow = { deviceId: string; createdAt: Date | string; source?: string | null; medium?: string | null; campaign?: string | null; content?: string | null; term?: string | null; fbclid?: boolean | null; landing?: string | null; referrer?: string | null };
 export type AttemptRow = { deviceId: string; event: string; createdAt: Date | string; items?: unknown; total?: number | null; currency?: string | null; orderId?: string | null; host?: string | null };
 export type CartItem = { title: string; qty: number; image: string | null; variant: string | null; price: number | null };
 const STEP_ORDER = ['cart', 'started', 'contact', 'address', 'shipping', 'payment', 'completed'];
@@ -213,7 +213,7 @@ const ms = (d: Date | string) => +new Date(d);
 
 /** One visit from the theme → channel / campaign / ad (same rules as Shopify's visits). fbclid alone = a Meta ad click without labels. */
 export function classifyTouch(t: TouchRow): VisitInfo {
-  const v = classifyVisit({ source: t.fbclid ? 'facebook' : 'direct', utmParameters: { source: t.source, medium: t.medium, campaign: t.campaign, content: t.content, term: t.term } });
+  const v = classifyVisit({ source: t.fbclid ? 'facebook' : t.referrer || 'direct', utmParameters: { source: t.source, medium: t.medium, campaign: t.campaign, content: t.content, term: t.term } });
   if (v.channel === 'facebook' && t.fbclid) return { channel: 'meta_ads', campaign: t.campaign || null, adset: t.term || null, ad: t.content || null };
   return v;
 }
@@ -233,6 +233,24 @@ export function adLabel(v: { campaign?: string | null; ad?: string | null }, nam
   const ad = nm(v.ad, names.ads) ?? nm(v.ad, names.campaigns);
   const id = [v.ad, v.campaign].find((x) => isMetaId(x));
   return camp || ad || (id ? `Reclamă Meta · …${id.slice(-4)}` : 'Reclamă Meta');
+}
+
+/** "ginevra_women" → "ginevra women" (hand-made labels in our links). */
+const nice = (s: string) => s.replace(/_+/g, ' ').trim();
+
+/** Ad of a visit in words: ad (reel) first, then the campaign — "ginevra women · nottessa de". */
+export function adFullLabel(v: { campaign?: string | null; ad?: string | null }, names: AdNames = { campaigns: {}, ads: {} }): string {
+  const ad = !v.ad ? null : isMetaId(v.ad) ? names.ads[v.ad] ?? null : v.ad;
+  const parts = [ad, v.campaign || !ad ? adLabel({ campaign: v.campaign }, names) : null].filter((x): x is string => !!x && x !== 'Reclamă Meta');
+  const out = [...new Set(parts.map(nice))].join(' · ');
+  return out || adLabel(v, names);
+}
+
+/** The visit that explains a browser's checkout: last ad, else last visit with a known source, else the last (direct) one. */
+export function pickTouch<T extends TouchRow>(touches: T[], until?: Date | string | null): T | null {
+  const lim = until ? ms(until) + 60_000 : Infinity;
+  const ts = touches.filter((t) => ms(t.createdAt) <= lim).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+  return ts.find((t) => isAdChannel(classifyTouch(t).channel)) ?? ts.find((t) => classifyTouch(t).channel !== 'direct') ?? ts[0] ?? null;
 }
 
 /** Carts (and checkouts) per browser with the ad that brought it: the last ad visit before the browser's last activity. */
