@@ -8,7 +8,7 @@ import { SECRET } from "./shop.server";
 import { hmacId, shopRef } from "../../core/hash";
 import { fastHash } from "../../core/fasthash";
 import { normEmail, normPhone, normName, normAddress, normNameAddress, normDevice, parsePincodes, NORM_VERSION, type IdKind } from "../../core/normalize";
-import { shouldShareToNetwork, settingsOf, networkOf, payActions, type ShopSettings } from "../../core/settings";
+import { shouldShareToNetwork, settingsOf, networkOf, payActions, parseCurrencies, type ShopSettings } from "../../core/settings";
 
 import { type Reason } from "../../core/reasons";
 export type { Reason };
@@ -213,7 +213,7 @@ export async function buildCheckoutPayload(shopId: string, msg?: string) {
   // Blocking in checkout (hide cash on delivery / block) is a Basic feature.
   const shopRow = await db.shop.findUnique({ where: { id: shopId }, select: { plan: true, domain: true, settings: true, trialEndsAt: true } });
   // Free plan: only the PIN-code rule, capped (pincodesFor)
-  if (!can(planOf(shopRow), "checkout_block")) return { ...empty, z: pincodesFor(settingsOf(shopRow?.settings).codPincodes, planOf(shopRow)) };
+  if (!can(planOf(shopRow), "checkout_block")) return { ...empty, k: parseCurrencies(settingsOf(shopRow?.settings).klarnaCurrencies), z: pincodesFor(settingsOf(shopRow?.settings).codPincodes, planOf(shopRow)) };
   const rows = await db.identifier.findMany({
     where: { shopId, kind: { in: ["email", "phone", "address", "device"] }, entry: { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } },
     select: { kind: true, normalized: true, createdAt: true },
@@ -270,7 +270,9 @@ export async function buildCheckoutPayload(shopId: string, msg?: string) {
   const S = (x: Set<string>) => [...x].sort();
   // PIN / postal codes where cash on delivery is hidden for everyone (merchant rule)
   const z = pincodesFor(parsePincodes(st.codPincodes), planOf(shopRow));
-  return { v: 3, z, e: S(buckets.e), p: S(buckets.p), a: S(buckets.a), d: S(buckets.d), n: S(buckets.n), w: S(buckets.w), ne: S(buckets.ne), np: S(buckets.np), y: { e: S(yb.e), p: S(yb.p) }, yf: { e: S(yf.e), p: S(yf.p) }, m, msg: msg || "Nu putem finaliza această comandă. Vă rugăm să ne contactați." };
+  // k: currencies where Klarna stays (empty = everywhere)
+  const k = parseCurrencies(st.klarnaCurrencies);
+  return { v: 3, z, k, e: S(buckets.e), p: S(buckets.p), a: S(buckets.a), d: S(buckets.d), n: S(buckets.n), w: S(buckets.w), ne: S(buckets.ne), np: S(buckets.np), y: { e: S(yb.e), p: S(yb.p) }, yf: { e: S(yf.e), p: S(yf.p) }, m, msg: msg || "Nu putem finaliza această comandă. Vă rugăm să ne contactați." };
 }
 
 /** Shops whose old shop-level copy of the blocklist (namespace "semafor") was already removed by this process. */

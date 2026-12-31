@@ -37,7 +37,28 @@ const COD_RE = /cash\s*on\s*delivery|\bcod\b|ramburs|nachnahme|pobrani|contra\s*
 /** Countries where addresses are not matched (see NO_ADDRESS_MATCH in core/normalize.ts). */
 const NO_ADDR = { IN: 1, PK: 1 };
 
+/**
+ * k = currencies where Klarna is offered (["EUR"]). Klarna through Mollie is charged in the shop currency, so a buyer who
+ * sees dollars would suddenly pay in euro: hide it when the cart's currency is not listed. No k → nothing changes.
+ */
+function klarnaOps(input) {
+  const k = input?.paymentCustomization?.metafield?.jsonValue?.k;
+  const cur = input?.cart?.cost?.totalAmount?.currencyCode;
+  if (!Array.isArray(k) || !k.length || !cur || k.includes(cur)) return [];
+  const hide = (input.paymentMethods || []).filter((p) => /klarna/i.test(p.name || ""));
+  // never leave the buyer without a payment method because of this rule
+  return hide.length < (input.paymentMethods || []).length ? hide.map((p) => ({ paymentMethodHide: { paymentMethodId: p.id } })) : [];
+}
+
 export function cartPaymentMethodsTransformRun(input) {
+  const extra = klarnaOps(input);
+  const res = blocklistRun(input);
+  if (!extra.length) return res;
+  const seen = new Set(res.operations.map((o) => o.paymentMethodHide.paymentMethodId));
+  return { operations: [...res.operations, ...extra.filter((o) => !seen.has(o.paymentMethodHide.paymentMethodId))] };
+}
+
+function blocklistRun(input) {
   const list = input?.paymentCustomization?.metafield?.jsonValue;
   if (!list || !input.paymentMethods || input.paymentMethods.length === 0) return NONE;
   const mode = (x, d) => (x === "all" || x === "cod" || x === "none" ? x : d);

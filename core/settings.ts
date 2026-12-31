@@ -17,6 +17,8 @@ export interface ShopSettings {
   /** PIN / postal codes (patterns from parsePincodes, e.g. "110001", "8*") where cash on delivery is hidden at checkout
    *  for everyone — the usual RTO rule of Indian / Pakistani merchants. Basic plan, like the other checkout rules. */
   codPincodes?: string[];
+  /** Klarna is offered only when the buyer's cart is in one of these currencies (ISO codes); empty = everywhere. */
+  klarnaCurrencies?: string[];
   /** Share with / see the network. */
   shareNetwork: boolean;
   /** Reasons that go to the network after ONE entry (chargeback, abuse). refuz_colet only after the 2nd. */
@@ -221,4 +223,10 @@ export function shouldShareToNetwork(s: ShopSettings, reason: string, priorSameS
   if (reason === 'refuz_colet') return priorSameShopRefuzCount >= 1;
   if (reason === 'return_fraud') return true; // a deliberate report by the merchant, like a chargeback
   return false; // return_no_reason / other: never automatically (returns are a consumer right — kept in the shop's own list only)
+}
+
+/** "eur, chf" / ["EUR"] → ["EUR","CHF"] (3-letter codes, no duplicates). */
+export function parseCurrencies(v: unknown): string[] {
+  const parts = Array.isArray(v) ? v.map(String) : String(v ?? '').split(/[\s,;]+/);
+  return [...new Set(parts.map((x) => x.trim().toUpperCase()).filter((x) => /^[A-Z]{3}$/.test(x)))].slice(0, 30);
 }

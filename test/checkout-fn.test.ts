@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { fastHash } from "../core/fasthash.ts";
 import { normEmail, normPhone, normAddress, normName } from "../core/normalize.ts";
+import { parseCurrencies } from "../core/settings.ts";
 import { cartPaymentMethodsTransformRun as run } from "../extensions/semafor-hide-payment/src/run.js";
 const sha = (k: string) => createHash("sha256").update(k).digest("hex").slice(0, 16);
 const names = ["Ioana-Maria Popescu-Ștefănescu","Andrei Pop","Elena Vasile","Mihai Ionescu","Ștefan Țurcanu","Ana Maria"];
@@ -56,4 +57,17 @@ for (let t = 0; t < N; t++) {
 }
 assert.equal(diff, 0); assert.ok(hits > N / 10);
 
+});
+
+test('checkout Function: Klarna only in the listed currencies', () => {
+  const pm = [{ id: "c", name: "Credit card" }, { id: "k", name: "Pay with Klarna" }, { id: "p", name: "PayPal" }];
+  const go = (cur: string, list: any, methods = pm) => run({ paymentMethods: methods, cart: { cost: { totalAmount: { currencyCode: cur } }, buyerIdentity: { email: "x@y.com" }, deliveryGroups: [] }, paymentCustomization: { metafield: { jsonValue: list } } } as any).operations.map((o: any) => o.paymentMethodHide.paymentMethodId);
+  assert.deepEqual(go("EUR", { v: 3, k: ["EUR"] }), []);
+  for (const c of ["USD", "GBP", "PLN", "RON", "CAD", "AUD"]) assert.deepEqual(go(c, { v: 3, k: ["EUR"] }), ["k"]);
+  assert.deepEqual(go("USD", { v: 3 }), []);
+  assert.deepEqual(go("USD", { v: 3, k: [] }), []);
+  assert.deepEqual(go("USD", { v: 3, k: ["EUR"] }, [pm[1]]), []);
+  // a blacklisted buyer still loses every method, each hidden once
+  assert.deepEqual(go("USD", { v: 3, k: ["EUR"], e: [fastHash("email:" + normEmail("x@y.com"))] }).sort(), ["c", "k", "p"]);
+  assert.deepEqual(parseCurrencies("eur, chf;EUR x"), ["EUR", "CHF"]);
 });

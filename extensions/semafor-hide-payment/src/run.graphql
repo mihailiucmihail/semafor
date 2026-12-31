@@ -2,6 +2,7 @@ query CartPaymentMethodsTransformRunInput {
   paymentMethods { id name }
   localization { country { isoCode } }
   cart {
+    cost { totalAmount { currencyCode } }
     buyerIdentity { email phone }
     deliveryGroups { deliveryAddress { firstName lastName address1 address2 city zip countryCode phone } }
     attribute(key: "_dev") { value }

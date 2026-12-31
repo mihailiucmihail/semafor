@@ -1,4 +1,4 @@
-import { payActions } from "../../core/settings";
+import { payActions, parseCurrencies } from "../../core/settings";
 import { parsePincodes } from "../../core/normalize";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
@@ -35,6 +35,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     cancelRed: fd.get("cancelRed") === "true",
     shareNetwork: fd.get("shareNetwork") === "true",
     codPincodes: parsePincodes(String(fd.get("codPincodes") ?? "")),
+    klarnaCurrencies: parseCurrencies(fd.get("klarnaCurrencies")),
     tagAttributed: fd.get("tagAttributed") !== "false",
     thresholds: { block: Number(fd.get("block")) || 100, warn: Number(fd.get("warn")) || 40 },
     // language is sent only when the merchant picked one; otherwise the stored choice (or automatic) stays
@@ -52,7 +53,7 @@ export default function Settings() {
   const tr = useT();
   const payOptions = [{ label: tr("settings.payAll"), value: "all" }, { label: tr("settings.payCod"), value: "cod" }, { label: tr("settings.payNone"), value: "none" }];
   const lang = useLang();
-  const [s, setS] = useState({ redPay: payActions(settings).r as string, yellowPay: payActions(settings).y as string, cancelRed: settings.cancelRed, shareNetwork: settings.shareNetwork, tagAttributed: settings.tagAttributed !== false, block: String(settings.thresholds.block), warn: String(settings.thresholds.warn), uiLang: settings.uiLang || "", shipCost: settings.shipCost ? String(settings.shipCost) : "", codPincodes: (settings.codPincodes ?? []).join("\n") });
+  const [s, setS] = useState({ redPay: payActions(settings).r as string, yellowPay: payActions(settings).y as string, cancelRed: settings.cancelRed, shareNetwork: settings.shareNetwork, tagAttributed: settings.tagAttributed !== false, block: String(settings.thresholds.block), warn: String(settings.thresholds.warn), uiLang: settings.uiLang || "", shipCost: settings.shipCost ? String(settings.shipCost) : "", codPincodes: (settings.codPincodes ?? []).join("\n"), klarnaCurrencies: (settings.klarnaCurrencies ?? []).join(", ") });
   const pinList = parsePincodes(s.codPincodes);
   const pinCount = pinList.length;
   const pinActive = pinList.filter((p) => !p.endsWith("*")).slice(0, FREE_PINCODES).length;
@@ -102,6 +103,13 @@ export default function Settings() {
                 {pinCount > 0 && <Text as="p" variant="bodySm" tone="subdued">{tr("settings.pinCount", { n: String(basic ? pinCount : pinActive) })}</Text>}
                 {!basic && pinCount > pinActive && <Text as="p" variant="bodySm" tone="caution">{tr("settings.pinOver", { n: String(pinCount - pinActive) })}</Text>}
               </BlockStack>
+            </Card>
+          </Layout.AnnotatedSection>
+
+          <Layout.AnnotatedSection title={tr("settings.klarnaHeading")} description={tr("settings.klarnaDesc")}>
+            <Card>
+              <TextField label={tr("settings.klarnaLabel")} value={s.klarnaCurrencies} onChange={(v) => setS({ ...s, klarnaCurrencies: v })}
+                autoComplete="off" placeholder="EUR" helpText={tr("settings.klarnaHelp")} />
             </Card>
           </Layout.AnnotatedSection>
 
