@@ -12,6 +12,7 @@ import { ensureShop, saveSettings } from "../semafor/shop.server";
 import { backfillDeviceLinks } from "../semafor/device-block.server";
 import { ensureWebhooks, ensurePixel } from "../semafor/webhooks.server";
 import { refreshPlan, isOwnerShop } from "../semafor/plan.server";
+import { hasWishlist } from "../semafor/wish.server";
 import { mailQuota } from "../semafor/quota.server";
 import { ensurePopupConfig } from "../semafor/popup.server";
 import { pushCheckoutMetafield } from "../semafor/entries.server";
@@ -57,11 +58,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ensurePopupConfig(admin as any, shop as any, installKey).catch((e) => console.error("[semafor] ensurePopupConfig", e)),
     isOwnerShop(session.shop) ? mailQuota().catch(() => null) : null,
   ]);
-  return { apiKey: process.env.SHOPIFY_API_KEY || "", pro: can(plan, "recovery"), basic: can(plan, "popup"), lang: shopLang(shop, request), quota: quota && quota.level !== "ok" ? quota : null, owner: isOwnerShop(session.shop) };
+  return { apiKey: process.env.SHOPIFY_API_KEY || "", pro: can(plan, "recovery"), basic: can(plan, "popup"), lang: shopLang(shop, request), quota: quota && quota.level !== "ok" ? quota : null, owner: isOwnerShop(session.shop), wish: hasWishlist(session.shop) };
 };
 
 export default function App() {
-  const { apiKey, pro, basic, lang, quota, owner } = useLoaderData<typeof loader>();
+  const { apiKey, pro, basic, lang, quota, owner, wish } = useLoaderData<typeof loader>();
   useTableLabels();
   // page speed beacon: one per page (full load or in-app navigation)
   const { pathname } = useLocation();
@@ -80,6 +81,7 @@ export default function App() {
           <Link to="/app/popup">{t(lang, basic ? "nav.popup" : "nav.popupBasic")}</Link>
           <Link to="/app/import">{t(lang, "nav.import")}</Link>
           <Link to="/app/settings">{t(lang, "nav.settings")}</Link>
+          {wish && <Link to="/app/wishlist">Избранное</Link>}
           {owner && <Link to="/app/funnel">Воронка</Link>}
           {owner && <Link to="/app/facturi">Фактуры</Link>}
           {owner && <Link to="/app/reklama">Реклама</Link>}

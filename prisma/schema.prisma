@@ -28,6 +28,7 @@ model Shop {
   sends       EmailSend[]
   popupLeads  PopupLead[]
   adTouches   AdTouch[]
+  wishes      WishItem[]
 }
 
 enum Reason {
@@ -338,4 +339,21 @@ model AdTouch {
 
   @@index([shopId, deviceId, createdAt])
   @@index([shopId, createdAt])
+}
+
+/// Storefront favourites (hearts): which products a browser keeps in its list. Sent by the store theme only after the
+/// visitor accepted cookies, keyed by the same browser id as the pixel. Shown on the admin page «Избранное».
+model WishItem {
+  id        String   @id @default(cuid())
+  shopId    String
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  deviceId  String
+  handle    String
+  active    Boolean  @default(true)          // false = the heart was removed
+  country   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([shopId, deviceId, handle])
+  @@index([shopId, updatedAt])
 }
