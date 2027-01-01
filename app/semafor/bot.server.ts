@@ -10,7 +10,7 @@ async function hostOf(ip: string): Promise<string | null> {
   if (c && Date.now() - c.at < DAY) return c.host;
   let host: string | null = null;
   try {
-    const names = await Promise.race([dns.reverse(ip), new Promise<string[]>((_, rej) => setTimeout(() => rej(new Error("timeout")), 1500))]);
+    const names = await Promise.race([dns.reverse(ip), new Promise<string[]>((_, rej) => setTimeout(() => rej(new Error("timeout")), 1000))]);
     host = names?.[0] ?? null;
   } catch { host = null; }
   cache.set(ip, { host, at: Date.now() });

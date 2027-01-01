@@ -13,6 +13,7 @@ import { popupLeadMap } from "../semafor/popup.server";
 import { attributionSummary, backfillAttribution } from "../semafor/attribution.server";
 import { AttrKpi } from "../components/attribution";
 import db from "../db.server";
+import { botsOf } from "../semafor/bot.server";
 import { classifyTouch, learnNames, adFullLabel, pickTouch } from "../../core/adattr";
 import { memo } from "../semafor/memo.server";
 import { ensureShop, SECRET } from "../semafor/shop.server";
@@ -64,7 +65,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     kpi: c.kpi, orders: c.orders,
     suspicious: c.suspicious.slice(0, sn), suspiciousTotal: c.suspicious.length,
     devices: shownRows, devicesTotal: rows.length,
-    storeHandle, attr: c.attr,
+    storeHandle, attr: c.attr, robotsHidden: (c as any).robotsHidden ?? 0,
   };
 };
 
@@ -152,7 +153,15 @@ async function computeStats(shop: Awaited<ReturnType<typeof ensureShop>>, admin:
   // "cart" rows (before checkout) only matter for browsers whose e-mail is known from the pop-up
   const leads = await popupLeadMap(shop.id, [...devs.keys()]);
   const inCheckout = (d: Dev) => d.events.some((e) => e !== "cart");
-  const all = [...devs.values()].filter((d) => inCheckout(d) || leads.has(d.id));
+  const allRaw = [...devs.values()].filter((d) => inCheckout(d) || leads.has(d.id));
+  // robots (Meta / Google product checkers, scripts, browsers in data centres) are not buyers: hidden from the lists and counts
+  const robots = new Set<string>();
+  try {
+    const ids = new Set(allRaw.map((d) => d.id));
+    const bots = await botsOf(attempts.filter((a) => ids.has(a.deviceId)), 800);
+    for (const [k, v] of bots) if (v) robots.add(k);
+  } catch { /* DNS unavailable → nothing hidden */ }
+  const all = allRaw.filter((d) => d.completed || !robots.has(d.id));
   const checkoutDevs = all.filter(inCheckout);
   const black = all.filter((d) => d.matched.length);
   const hopping = all.filter((d) => d.emails.size >= 3 || d.phones.size >= 3 || d.names.size >= 3 || d.emails.size + d.phones.size + d.names.size >= 6);
@@ -221,6 +230,7 @@ async function computeStats(shop: Awaited<ReturnType<typeof ensureShop>>, admin:
   const firstAttempt = (await db.checkoutAttempt.findFirst({ where: { shopId: shop.id }, orderBy: { createdAt: "asc" }, select: { createdAt: true } })) as any;
   return {
     at: new Date().toISOString(), since: (firstAttempt?.createdAt as Date | undefined) ?? null,
+    robotsHidden: allRaw.length - all.length,
     kpi: { attempts: attempts.filter((a) => a.event !== "cart").length, devices: checkoutDevs.length, completedDevices: checkoutDevs.filter((d) => d.completed).length, black: black.length, slipped: slipped.length, hopping: hopping.length },
     orders, suspicious, lists, row,
     attr: await (async () => { await backfillAttribution(db, admin as any, shop); return attributionSummary(db, shop.id, 30); })(),
@@ -240,7 +250,7 @@ function uniqPhones(list: string[]) {
 }
 
 export default function Stats() {
-  const { days, f, q, found, since, at, n: shown, sn, kpi, orders, suspicious, suspiciousTotal, devices, devicesTotal, storeHandle, attr } = useLoaderData<typeof loader>();
+  const { days, f, q, found, since, at, n: shown, sn, kpi, orders, suspicious, suspiciousTotal, devices, devicesTotal, storeHandle, attr, robotsHidden } = useLoaderData<typeof loader>();
   const [sp, setSp] = useSearchParams();
   const [qText, setQText] = useState(q);
   useEffect(() => setQText(q), [q]);
@@ -307,6 +317,7 @@ export default function Stats() {
                 <Kpi icon={ShieldNoneIcon} label={tr("stats.kpiSlipped")} value={kpi.slipped} tone={kpi.slipped ? "critical" : "success"} hint={tr("stats.kpiSlippedHint")} onClick={() => filterBy("slipped")} active={f === "slipped"} />
                 <Kpi icon={AlertTriangleIcon} label={tr("stats.kpiHopping")} value={kpi.hopping} tone={kpi.hopping ? "caution" : undefined} hint={tr("stats.kpiHoppingHint")} onClick={() => filterBy("hopping")} active={f === "hopping"} />
               </InlineGrid>
+              {robotsHidden > 0 && <Text as="p" variant="bodySm" tone="subdued">{tr("stats.robotsHidden", { n: robotsHidden })}</Text>}
             </BlockStack>
 
             <InlineGrid columns={{ xs: 2, sm: 2, lg: 4 }} gap="300"><AttrKpi s={attr} /></InlineGrid>

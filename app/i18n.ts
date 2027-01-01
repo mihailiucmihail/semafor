@@ -347,6 +347,7 @@ const D = {
   "stats.order": { en: "Order", ro: "Comanda" },
   "stats.blackNoOrder": { en: "blacklisted — no order", ro: "din lista neagră — fără comandă" },
   "stats.abandoned": { en: "abandoned", ro: "a abandonat" },
+  "stats.robotsHidden": { en: "{n} robots hidden (Meta / Google product checkers, scripts, data-centre servers) — they are not buyers.", ro: "{n} roboți ascunși (verificări de produse Meta / Google, scripturi, servere) — nu sunt cumpărători." },
   "stats.appear": { en: "Analytics appear as customers go through checkout.", ro: "Statisticile apar pe măsură ce clienții trec prin finalizarea comenzii." },
 
   // ── checkout steps (client page) ──

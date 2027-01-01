@@ -286,6 +286,7 @@
   "stats.order": "Pedido",
   "stats.blackNoOrder": "en lista negra — sin pedido",
   "stats.abandoned": "abandonado",
+  "stats.robotsHidden": "{n} robots ocultos (verificadores de productos de Meta / Google, scripts, servidores): no son compradores.",
   "stats.appear": "Los análisis aparecen a medida que los clientes pasan por el checkout.",
   "step.cart": "agregó productos al carrito",
   "step.started": "entró al checkout",

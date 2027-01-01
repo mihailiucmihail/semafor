@@ -286,6 +286,7 @@
   "stats.order": "Commande",
   "stats.blackNoOrder": "liste noire — aucune commande",
   "stats.abandoned": "abandonné",
+  "stats.robotsHidden": "{n} robots masqués (vérifications de produits Meta / Google, scripts, serveurs) : ce ne sont pas des acheteurs.",
   "stats.appear": "Les analyses apparaissent à mesure que les clients passent par le checkout.",
   "step.cart": "a ajouté des produits au panier",
   "step.started": "est entré dans le checkout",

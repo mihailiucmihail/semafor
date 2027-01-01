@@ -286,6 +286,7 @@
   "stats.order": "Zamówienie",
   "stats.blackNoOrder": "czarna lista — brak zamówienia",
   "stats.abandoned": "porzucone",
+  "stats.robotsHidden": "Ukryto robotów: {n} (sprawdzanie produktów przez Meta / Google, skrypty, serwery) — to nie są kupujący.",
   "stats.appear": "Analityka pojawia się, gdy klienci przechodzą przez kasę.",
   "step.cart": "dodał produkty do koszyka",
   "step.started": "wszedł do kasy",
