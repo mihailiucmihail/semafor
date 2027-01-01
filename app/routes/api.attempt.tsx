@@ -17,6 +17,7 @@ export const loader = async (_: LoaderFunctionArgs) => new Response(null, { stat
 export const action = async ({ request }: ActionFunctionArgs) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const ip = (request.headers.get("x-forwarded-for") || "").split(",")[0].trim() || null;
+  const ua = cut(request.headers.get("user-agent"), 300);
 
   // crude rate limit: 120 events / 10 min / IP
   const k = ip || "?"; const now = Date.now(); const h = hits.get(k);
@@ -50,7 +51,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const sum = next.reduce((a: number, x: any) => a + (Number(x?.price) || 0), 0);
     const total = !b.add && Number.isFinite(Number(b.total)) && b.total !== null ? Number(b.total) : sum || null;
     const data = {
-      fingerprint: cut(b.fingerprint, 64), ip, host: cut(b.host, 120), locale: cut(b.locale, 10)?.toLowerCase() ?? null,
+      fingerprint: cut(b.fingerprint, 64), ip, ua, host: cut(b.host, 120), locale: cut(b.locale, 10)?.toLowerCase() ?? null,
       currency: cut(b.currency, 4), total, items: next,
     };
     if (fresh) await db.checkoutAttempt.update({ where: { id: last.id }, data: { ...data, createdAt: new Date() } });
@@ -60,7 +61,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   await db.checkoutAttempt.create({
     data: {
-      shopId: shop.id, deviceId, fingerprint: cut(b.fingerprint, 64), ip, checkoutToken: cut(b.checkoutToken, 100), event,
+      shopId: shop.id, deviceId, fingerprint: cut(b.fingerprint, 64), ip, ua, checkoutToken: cut(b.checkoutToken, 100), event,
       email: cut(b.email), phone: cut(b.phone, 40), firstName: cut(b.firstName, 80), lastName: cut(b.lastName, 80),
       address1: cut(b.address1), city: cut(b.city, 80), orderId: cut(typeof b.orderId === "string" ? b.orderId.replace("/OrderIdentity/", "/Order/") : b.orderId, 80),
       host: cut(b.host, 120), locale: cut(b.locale, 10)?.toLowerCase() ?? null, country: cut(b.country, 4)?.toUpperCase() ?? null,

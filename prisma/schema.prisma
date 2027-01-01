@@ -212,6 +212,7 @@ model CheckoutAttempt {
   deviceId      String                          // random id kept in the browser
   fingerprint   String?                         // hash of UA + screen + language + timezone
   ip            String?
+  ua            String?                         // browser User-Agent of the pixel request (robots are recognised by it)
   checkoutToken String?
   event         String                          // contact | address | shipping | payment | completed
   email         String?

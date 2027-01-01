@@ -5,6 +5,7 @@
  *    "Mihailiuc Group Ads" act_1514522812566848): names for the ID links and the spend per ad, also for ads with no order.
  * Read-only: no scopes, webhooks or extensions involved (read_orders is already granted).
  */
+import { botsOf } from "./bot.server";
 import { orderSource, groupByAd, isMetaId, periodRange, cartRows, learnNames, adLabel, type AdOrder, type AdRow, type Channel, type PeriodKey } from "../../core/adattr";
 import db from "../db.server";
 
@@ -86,13 +87,18 @@ async function carts(shopDomain: string, range: { since: Date; until: Date | nul
   if (!devs.length) return { rows: [] as ReturnType<typeof cartRows>, learned: undefined, tracking: (await db.adTouch.count({ where: { shopId: shop.id } })) > 0 };
   const attempts = (await db.checkoutAttempt.findMany({
     where: { shopId: shop.id, deviceId: { in: devs }, createdAt: { gte: new Date(+range.since - 3 * 86_400_000), ...(range.until ? { lt: range.until } : {}) } },
-    select: { deviceId: true, event: true, createdAt: true, items: true, total: true, currency: true, orderId: true, host: true },
+    select: { deviceId: true, event: true, createdAt: true, items: true, total: true, currency: true, orderId: true, host: true, ip: true, ua: true },
   })) as any[];
   const touches = (await db.adTouch.findMany({
     where: { shopId: shop.id, deviceId: { in: devs }, createdAt: { gte: new Date(+range.since - 30 * 86_400_000) } },
     select: { deviceId: true, createdAt: true, source: true, medium: true, campaign: true, content: true, term: true, fbclid: true, landing: true },
   })) as any[];
   const rows = cartRows(attempts, touches).filter((r) => +new Date(r.last) >= +range.since);
+  // robots (Google's product checker, scripts and browsers in data centres) — marked, not counted as buyers
+  try {
+    const bots = await botsOf(attempts.filter((a) => rows.some((r) => r.deviceId === a.deviceId)));
+    for (const r of rows) r.bot = bots.get(r.deviceId) ?? null;
+  } catch { /* DNS unavailable → no marks */ }
   const learned = learnNames((await db.adTouch.findMany({ where: { shopId: shop.id, campaignId: { not: null } }, select: { campaignId: true, campaign: true }, orderBy: { createdAt: "desc" }, take: 3000 })) as any[]);
   return { rows, learned, tracking: (await db.adTouch.count({ where: { shopId: shop.id } })) > 0 };
 }

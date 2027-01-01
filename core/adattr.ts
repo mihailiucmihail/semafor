@@ -207,6 +207,8 @@ export type CartRow = {
   deviceId: string; first: string; last: string; items: CartItem[]; total: number | null; currency: string | null; host: string | null;
   step: string; orderId: string | null;
   src: { channel: Channel; campaign: string | null; adset: string | null; ad: string | null; at: string; landing: string | null } | null;
+  /** robot (Google's product checker, a script, a browser in a data centre) — set by the server, null = a person */
+  bot?: { kind: 'bot' | 'datacenter'; label: string } | null;
 };
 
 const ms = (d: Date | string) => +new Date(d);

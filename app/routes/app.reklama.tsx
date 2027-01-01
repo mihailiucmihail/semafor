@@ -38,16 +38,24 @@ export default function Reklama() {
   const td: React.CSSProperties = { padding: "10px 12px", borderBottom: "1px solid #f1f1f1", verticalAlign: "top" };
   const num: React.CSSProperties = { ...td, textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
   const adOrders = d.orders.filter((o) => o.src.channel === "meta_ads");
+  // robots (Google's product checker, scripts, data-centre browsers) are marked and kept apart from the buyers
+  const people = d.carts.list.filter((c) => !c.bot);
+  const robots = d.carts.list.filter((c) => !!c.bot);
+  const [showBots, setShowBots] = useState(false);
+  const shownCarts = showBots ? d.carts.list : people;
+  const count = <T,>(xs: T[], key: (x: T) => string) => [...xs.reduce((m, x) => m.set(key(x), (m.get(key(x)) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
+  const botKinds = count(robots, (c) => c.bot!.label);
+  const peopleBySrc = count(people, (c) => (c.src ? CHANNEL_LABEL[c.src.channel as Channel] : "нет данных (не дали cookies)"));
   const tabs = [
     { id: "ads", content: `Рилсы / объявления (${d.rows.length})` },
     { id: "orders", content: `Заказы (${d.orders.length})` },
     { id: "channels", content: "Каналы" },
-    { id: "carts", content: `Корзины (${d.carts.list.length})` },
+    { id: "carts", content: `Корзины (${people.length})` },
   ];
   const STEP: Record<string, string> = { cart: "только корзина", started: "начал оформление", contact: "ввёл контакты", address: "ввёл адрес", shipping: "выбрал доставку", payment: "дошёл до оплаты", completed: "заказ" };
   const cartsByAd = (() => {
     const m = new Map<string, { campaign: string; ad: string; n: number; ordered: number }>();
-    for (const c of d.carts.list) {
+    for (const c of people) {
       const k = c.src?.channel === "meta_ads" ? `${c.src.campaign ?? ""}|${c.src.ad ?? ""}` : "—";
       const r = m.get(k) ?? { campaign: c.src?.channel === "meta_ads" ? c.src.campaign ?? "(без названия)" : "Не из рекламы / нет данных", ad: c.src?.channel === "meta_ads" ? c.src.ad ?? "—" : "", n: 0, ordered: 0 };
       r.n++; if (c.step === "completed") r.ordered++;
@@ -185,6 +193,19 @@ export default function Reklama() {
                         <p>Источник корзины записывается, когда человек приходит на сайт по ссылке рекламы и принимает cookies. Первые данные появятся после первых таких визитов.</p>
                       </Banner></Box>
                     )}
+                    {d.carts.list.length > 0 && (
+                      <Box padding="400">
+                        <BlockStack gap="200">
+                          <InlineStack gap="300" blockAlign="center">
+                            <Text as="span" variant="headingSm">{`Люди: ${people.length}`}</Text>
+                            <Text as="span" variant="headingSm" tone={robots.length ? "critical" : "subdued"}>{`Роботы: ${robots.length}`}</Text>
+                            {robots.length > 0 && <Button size="slim" onClick={() => setShowBots(!showBots)}>{showBots ? "Скрыть роботов" : "Показать роботов в списке"}</Button>}
+                          </InlineStack>
+                          {peopleBySrc.length > 0 && <Text as="p" variant="bodySm">{"Откуда пришли люди: " + peopleBySrc.map(([k, n]) => `${k} — ${n}`).join(" · ")}</Text>}
+                          {botKinds.length > 0 && <Text as="p" variant="bodySm" tone="subdued">{"Роботы: " + botKinds.map(([k, n]) => `${k} — ${n}`).join(" · ") + ". Это не покупатели: Google проверяет цену и доставку новых товаров, скрипты и серверы — парсеры цен."}</Text>}
+                        </BlockStack>
+                      </Box>
+                    )}
                     {cartsByAd.length > 0 && (
                       <div style={{ overflowX: "auto" }}>
                         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
@@ -209,8 +230,8 @@ export default function Reklama() {
                           <th style={th}>Дошёл до</th><th style={th}>Откуда пришёл</th><th style={th}>Объявление (рилс)</th>
                         </tr></thead>
                         <tbody>
-                          {d.carts.list.length === 0 && <tr><td style={td} colSpan={6}><Text as="p" tone="subdued">За этот период корзин нет.</Text></td></tr>}
-                          {d.carts.list.map((c) => (
+                          {shownCarts.length === 0 && <tr><td style={td} colSpan={6}><Text as="p" tone="subdued">За этот период корзин нет.</Text></td></tr>}
+                          {shownCarts.map((c) => (
                             <tr key={c.deviceId}>
                               <td style={td}>{when(c.last)}{c.host && <div style={{ color: "#8a8a8a", fontSize: 12 }}>{c.host}</div>}</td>
                               <td style={td}>
@@ -225,7 +246,7 @@ export default function Reklama() {
                               </td>
                               <td style={num}>{c.total != null ? `${c.total.toLocaleString("ro-RO", { maximumFractionDigits: 0 })} ${!c.currency || c.currency === "RON" ? "lei" : c.currency}` : "—"}</td>
                               <td style={td}>{c.step === "completed" ? (c.orderId ? <a href={orderUrl(c.orderId)} target="_top"><Badge tone="success">заказ</Badge></a> : <Badge tone="success">заказ</Badge>) : STEP[c.step] ?? c.step}</td>
-                              <td style={td}>{c.src ? (c.src.channel === "meta_ads" ? <Badge tone="success">{CHANNEL_LABEL.meta_ads}</Badge> : CHANNEL_LABEL[c.src.channel as Channel]) : <span style={{ color: "#8a8a8a" }}>нет данных</span>}</td>
+                              <td style={td}>{c.bot ? <Badge tone="critical">{`Робот · ${c.bot.label}`}</Badge> : c.src ? (c.src.channel === "meta_ads" ? <Badge tone="success">{CHANNEL_LABEL.meta_ads}</Badge> : CHANNEL_LABEL[c.src.channel as Channel]) : <span style={{ color: "#8a8a8a" }}>нет данных</span>}</td>
                               <td style={td}>{c.src?.channel === "meta_ads" ? <><div>{c.src.ad ?? "—"}</div><div style={{ color: "#8a8a8a", fontSize: 12 }}>{c.src.campaign}</div></> : "—"}</td>
                             </tr>
                           ))}
