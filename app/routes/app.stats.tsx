@@ -428,7 +428,7 @@ export default function Stats() {
                               <BlockStack gap="050">
                                 <Link url={`/app/client/${d.dev}`} removeUnderline><Text as="span" fontWeight="semibold"><span className="sf-break">{title}</span></Text></Link>
                                 {d.city && <Text as="span" variant="bodySm" tone="subdued">{d.city}</Text>}
-                                {d.items?.length > 0 && <Items items={d.items} />}
+                                {d.items?.length > 0 && <Items items={d.items} firstCoverShown={!!d.items[0]?.image} />}
                                 {d.names.length > 1 && <Text as="span" variant="bodySm" tone="caution"><span className="sf-break">{tr("stats.otherNames", { list: d.names.slice(1).join(", ") })}</span></Text>}
                               </BlockStack>
                             </InlineStack>
@@ -491,12 +491,12 @@ function Cover({ src, size = 44 }: { src: string; size?: number }) {
   const url = src.includes("cdn.shopify.com") && !src.includes("width=") ? src + (src.includes("?") ? "&" : "?") + "width=120" : src;
   return <img src={url} alt="" width={size} height={size} loading="lazy" style={{ width: size, height: size, objectFit: "cover", borderRadius: 8, flexShrink: 0, background: "#f1f1f1" }} />;
 }
-function Items({ items }: { items: { title: string; image: string | null; variant: string | null; qty: number }[] }) {
+function Items({ items, firstCoverShown = false }: { items: { title: string; image: string | null; variant: string | null; qty: number }[]; firstCoverShown?: boolean }) {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "6px 0" }}>
       {items.map((it, k) => (
         <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, maxWidth: 260 }}>
-          {it.image && <Cover src={it.image} size={40} />}
+          {it.image && !(firstCoverShown && k === 0) && <Cover src={it.image} size={40} />}
           <span style={{ fontSize: 12, lineHeight: 1.3 }}>{it.title}{it.variant ? ` — ${it.variant}` : ""}{it.qty > 1 ? ` × ${it.qty}` : ""}</span>
         </div>
       ))}
