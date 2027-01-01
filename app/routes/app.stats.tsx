@@ -129,14 +129,15 @@ async function computeStats(shop: Awaited<ReturnType<typeof ensureShop>>, admin:
   for (const h of hits) { const at = +new Date(h.entry.createdAt); if (!hitAt.has(h.hash) || at < hitAt.get(h.hash)!) hitAt.set(h.hash, at); }
   const nameOnly = await nameOnlyEntries(shop.id);
 
-  type Dev = { id: string; first: Date; last: Date; emails: Set<string>; phones: Set<string>; names: Set<string>; steps: number; completed: boolean; matched: string[]; events: string[]; orderId: string | null; city: string | null };
+  type Dev = { id: string; first: Date; last: Date; emails: Set<string>; phones: Set<string>; names: Set<string>; steps: number; completed: boolean; matched: string[]; events: string[]; orderId: string | null; city: string | null; items: any[] | null };
   const devs = new Map<string, Dev>();
   attempts.forEach((a, idx) => {
-    const d: Dev = devs.get(a.deviceId) ?? { id: a.deviceId, first: a.createdAt, last: a.createdAt, emails: new Set<string>(), phones: new Set<string>(), names: new Set<string>(), steps: 0, completed: false, matched: [] as string[], events: [] as string[], orderId: null, city: null };
+    const d: Dev = devs.get(a.deviceId) ?? { id: a.deviceId, first: a.createdAt, last: a.createdAt, emails: new Set<string>(), phones: new Set<string>(), names: new Set<string>(), steps: 0, completed: false, matched: [] as string[], events: [] as string[], orderId: null, city: null, items: null };
     d.last = a.createdAt; d.steps++;
     if (!d.events.includes(a.event)) d.events.push(a.event);
     if (a.orderId) d.orderId = a.orderId;
     if (a.city) d.city = a.city;
+    if (Array.isArray(a.items) && a.items.length) d.items = a.items; // what was in the cart / checkout last
     if (a.event === "completed") d.completed = true;
     const e = a.email && normEmail(a.email); if (e) d.emails.add(a.email);
     const p = a.phone && normPhone(a.phone, shop.country); if (p) d.phones.add(a.phone);
@@ -212,6 +213,7 @@ async function computeStats(shop: Awaited<ReturnType<typeof ensureShop>>, admin:
   } catch { /* table missing on an old deployment → no badges */ }
   const row = (d: Dev) => ({
     id: d.id.slice(0, 6), dev: d.id, first: d.first, last: d.last, emails: [...d.emails], phones: [...d.phones], names: [...d.names], city: d.city,
+    items: (d.items ?? []).slice(0, 4).map((i: any) => ({ title: String(i?.title || ""), image: i?.image || null, variant: i?.variant || null, qty: Number(i?.qty) || 1 })),
     events: d.events, steps: d.steps, completed: d.completed, orderId: d.orderId ? d.orderId.split("/").pop() : null, orderName: d.orderId ? nameOf.get(d.orderId) ?? null : null,
     matched: d.matched, ad: adOf.get(d.id) ?? null, visit: visitOf.get(d.id) ?? null, mail: mailInfo(d), popup: leads.get(d.id)?.email ?? null, popupSource: leads.get(d.id)?.source ?? null,
   });
@@ -393,6 +395,7 @@ export default function Stats() {
                           <span className="sf-cl-name"><Link url={`/app/client/${d.dev}`} removeUnderline>{title}</Link>{d.city ? <small> · {d.city}</small> : null}</span>
                           <span className="sf-cl-date">{short(d.last)}</span>
                         </div>
+                        {d.items?.length > 0 && <Items items={d.items} />}
                         {d.names.length > 1 && <div className="sf-cl-ct">{tr("stats.otherNames", { list: d.names.slice(1).join(", ") })}</div>}
                         <div className="sf-cl-ct">{contacts.join(" · ") || "—"}</div>
                         <div className="sf-cl-chips">
@@ -421,10 +424,11 @@ export default function Stats() {
                         <IndexTable.Row id={d.id + i} key={d.id + i} position={i}>
                           <IndexTable.Cell>
                             <InlineStack gap="300" wrap={false} blockAlign="start">
-                              <Avatar size="sm" initials={initials(title)} name={title} />
+                              {d.items?.[0]?.image ? <Cover src={d.items[0].image} /> : <Avatar size="sm" initials={initials(title)} name={title} />}
                               <BlockStack gap="050">
                                 <Link url={`/app/client/${d.dev}`} removeUnderline><Text as="span" fontWeight="semibold"><span className="sf-break">{title}</span></Text></Link>
                                 {d.city && <Text as="span" variant="bodySm" tone="subdued">{d.city}</Text>}
+                                {d.items?.length > 0 && <Items items={d.items} />}
                                 {d.names.length > 1 && <Text as="span" variant="bodySm" tone="caution"><span className="sf-break">{tr("stats.otherNames", { list: d.names.slice(1).join(", ") })}</span></Text>}
                               </BlockStack>
                             </InlineStack>
@@ -480,4 +484,22 @@ export default function Stats() {
 
 function SearchIconBox() {
   return <span style={{ display: "inline-flex", width: 20, height: 20 }}><SearchIcon /></span>;
+}
+
+/** Product covers of what the buyer had in the cart / checkout — visible in the list without opening the buyer. */
+function Cover({ src, size = 44 }: { src: string; size?: number }) {
+  const url = src.includes("cdn.shopify.com") && !src.includes("width=") ? src + (src.includes("?") ? "&" : "?") + "width=120" : src;
+  return <img src={url} alt="" width={size} height={size} loading="lazy" style={{ width: size, height: size, objectFit: "cover", borderRadius: 8, flexShrink: 0, background: "#f1f1f1" }} />;
+}
+function Items({ items }: { items: { title: string; image: string | null; variant: string | null; qty: number }[] }) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "6px 0" }}>
+      {items.map((it, k) => (
+        <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, maxWidth: 260 }}>
+          {it.image && <Cover src={it.image} size={40} />}
+          <span style={{ fontSize: 12, lineHeight: 1.3 }}>{it.title}{it.variant ? ` — ${it.variant}` : ""}{it.qty > 1 ? ` × ${it.qty}` : ""}</span>
+        </div>
+      ))}
+    </div>
+  );
 }
